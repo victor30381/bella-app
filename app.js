@@ -53,7 +53,35 @@ const SIZES = ['S', 'M', 'L', 'XL', 'O'];
 const STOCK_STORAGE_KEY = 'bella_stock';
 const CLIENTS_STORAGE_KEY = 'bella_clients';
 const SALES_STORAGE_KEY = 'bella_sales';
+const EXPENSES_STORAGE_KEY = 'bella_expenses';
+const CATEGORIES_STORAGE_KEY = 'bella_categories';
 const NEXT_CLIENT_ID_KEY = 'bella_nextClientId';
+const DEFAULT_CATEGORIES = [
+    'General',
+    'Remeras y Tops',
+    'Pantalones y Jeans',
+    'Vestidos y Monos',
+    'Abrigos y Buzos',
+    'Calzado',
+    'Accesorios'
+];
+
+function downloadCsv(filename, rows) {
+    const escapeCell = (val) => {
+        const str = String(val ?? '').replace(/"/g, '""');
+        return `"${str}"`;
+    };
+    const csvContent = '\uFEFF' + rows.map(r => r.map(escapeCell).join(',')).join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+}
 
 // --- Funciones de Utilidad Comunes ---
 
@@ -158,6 +186,7 @@ function getStockData() {
 function saveStockData(data) {
     try {
         localStorage.setItem(STOCK_STORAGE_KEY, JSON.stringify(data));
+        window.__BELLA_SYNC__?.saveStock(data);
     } catch (error) {
         console.error('Error al guardar datos de stock:', error);
         showMessage('Error al guardar los datos', 'error');
@@ -191,6 +220,7 @@ function saveClientsData(data) {
             return;
         }
         localStorage.setItem(CLIENTS_STORAGE_KEY, JSON.stringify(data));
+        window.__BELLA_SYNC__?.saveClients(data);
     } catch (error) {
         console.error('Error al guardar datos de clientes:', error);
         showMessage('Error al guardar los datos de clientes', 'error');
@@ -211,19 +241,68 @@ function getSalesData() {
 function saveSalesData(data) {
     try {
         localStorage.setItem(SALES_STORAGE_KEY, JSON.stringify(data));
+        window.__BELLA_SYNC__?.saveSales(data);
     } catch (error) {
         console.error('Error al guardar datos de ventas:', error);
         showMessage('Error al guardar los datos', 'error');
     }
 }
 
-function getNextClientId() {
-    let nextId = getStorageData(NEXT_CLIENT_ID_KEY);
-    if (typeof nextId !== 'number' || nextId < 1) {
-        nextId = 1; // Resetear si no es válido
+function getExpensesData() {
+    try {
+        const data = localStorage.getItem(EXPENSES_STORAGE_KEY);
+        return data ? JSON.parse(data) : [];
+    } catch (error) {
+        console.error('Error al leer gastos:', error);
+        return [];
     }
-    saveStorageData(NEXT_CLIENT_ID_KEY, nextId + 1);
-    return nextId;
+}
+
+function saveExpensesData(data) {
+    try {
+        localStorage.setItem(EXPENSES_STORAGE_KEY, JSON.stringify(data));
+        window.__BELLA_SYNC__?.saveExpenses(data);
+    } catch (error) {
+        console.error('Error al guardar gastos:', error);
+        showMessage('Error al guardar los gastos', 'error');
+    }
+}
+
+function getAllCategories() {
+    let custom = [];
+    try {
+        custom = JSON.parse(localStorage.getItem(CATEGORIES_STORAGE_KEY) || '[]');
+        if (!Array.isArray(custom)) custom = [];
+    } catch {
+        custom = [];
+    }
+    const fromStock = getStockData().map(i => i.category).filter(Boolean);
+    const merged = [...DEFAULT_CATEGORIES, ...custom, ...fromStock];
+    return [...new Set(merged.map(c => String(c).trim()).filter(Boolean))];
+}
+
+function addCustomCategory(name) {
+    const clean = (name || '').trim();
+    if (!clean) return null;
+    let custom = [];
+    try {
+        custom = JSON.parse(localStorage.getItem(CATEGORIES_STORAGE_KEY) || '[]');
+        if (!Array.isArray(custom)) custom = [];
+    } catch {
+        custom = [];
+    }
+    const exists = getAllCategories().some(c => c.toLowerCase() === clean.toLowerCase());
+    if (!exists) {
+        custom.push(clean);
+        localStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(custom));
+        window.__BELLA_SYNC__?.saveCategories(custom);
+    }
+    return clean;
+}
+
+function getNextClientId() {
+    // ID numérico único por timestamp + aleatorio para evitar colisiones entre dispositivos
+    return Date.now() * 1000 + Math.floor(Math.random() * 1000);
 }
 
 
@@ -241,79 +320,109 @@ function initStockPage() {
         return;
     }
 
-    /** Renderiza la tabla de stock completa. */
+    /** Renderiza la tabla de stock completa con filtros y alertas de stock bajo. */
     function renderStockTable() {
         const stockTableBody = document.getElementById('stockTableBody');
         stockTableBody.innerHTML = '';
 
-        const stockData = getStockData();
+        const searchQuery = (document.getElementById('stockSearchInput')?.value || '').trim().toLowerCase();
+        const categoryFilter = document.getElementById('stockCategoryFilter')?.value || 'all';
+        const statusFilter = document.getElementById('stockStatusFilter')?.value || 'all';
+
+        let stockData = getStockData();
+        stockData.sort((a, b) => a.name.localeCompare(b.name));
+
+        stockData = stockData.filter(item => {
+            const totalUnits = Object.values(item.sizes || {}).reduce((acc, q) => acc + (Number(q) || 0), 0);
+            const matchesSearch = !searchQuery || item.name.toLowerCase().includes(searchQuery) || (item.category || '').toLowerCase().includes(searchQuery);
+            const matchesCategory = categoryFilter === 'all' || (item.category || 'General') === categoryFilter;
+            const matchesStatus =
+                statusFilter === 'all' ||
+                (statusFilter === 'low' && totalUnits > 0 && totalUnits <= 2) ||
+                (statusFilter === 'empty' && totalUnits === 0);
+            return matchesSearch && matchesCategory && matchesStatus;
+        });
+
         if (stockData.length === 0) {
             stockTableBody.innerHTML = `
                 <tr>
-                    <td colspan="4" class="text-center py-4 text-gray-500" role="alert">
-                        No hay prendas en el stock. Agrega una nueva.
+                    <td colspan="4" class="text-center py-8 text-slate-400 text-sm" role="alert">
+                        No se encontraron prendas con los filtros seleccionados.
                     </td>
                 </tr>
             `;
             return;
         }
 
-        // Ordenar stock por nombre de prenda
-        stockData.sort((a, b) => a.name.localeCompare(b.name));
-
         stockData.forEach(item => {
             const row = document.createElement('tr');
-            row.classList.add('hover:bg-gray-50');
+            row.classList.add('hover:bg-slate-50/80', 'transition');
 
-            // Celda Nombre
+            const sizes = item.sizes || {};
+            const totalUnits = Object.values(sizes).reduce((acc, q) => acc + (Number(q) || 0), 0);
+            const stockBadgeClass = totalUnits === 0
+                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                : totalUnits <= 2
+                    ? 'bg-amber-50 text-amber-700 border-amber-200'
+                    : 'bg-emerald-50 text-emerald-700 border-emerald-200';
+            const stockBadgeLabel = totalUnits === 0 ? 'Sin stock' : `${totalUnits} u.`;
+
+            const sizesSummary = SIZES.map(s => `${s}:${sizes[s] || 0}`).join(' · ');
+
+            // Celda Nombre + Categoría + Talles
             const nameCell = document.createElement('td');
-            nameCell.className = 'px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900';
-            nameCell.textContent = item.name;
+            nameCell.className = 'px-4 py-3 text-sm';
+            nameCell.innerHTML = `
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-semibold text-slate-800">${item.name}</span>
+                    <span class="px-2 py-0.5 text-[11px] font-medium rounded-full bg-slate-100 text-slate-600">${item.category || 'General'}</span>
+                    <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full border ${stockBadgeClass}">${stockBadgeLabel}</span>
+                </div>
+                <div class="text-xs text-slate-400 mt-1">${sizesSummary}</div>
+            `;
             nameCell.setAttribute('role', 'cell');
             row.appendChild(nameCell);
 
             // Celda Precio de Costo
             const costPriceCell = document.createElement('td');
-            costPriceCell.className = 'px-4 py-3 whitespace-nowrap text-sm text-gray-500';
+            costPriceCell.className = 'px-4 py-3 whitespace-nowrap text-sm text-slate-500';
             costPriceCell.textContent = formatCurrency(item.costPrice || 0);
             costPriceCell.setAttribute('role', 'cell');
             row.appendChild(costPriceCell);
 
             // Celda Precio de Venta
             const priceCell = document.createElement('td');
-            priceCell.className = 'px-4 py-3 whitespace-nowrap text-sm text-gray-500';
+            priceCell.className = 'px-4 py-3 whitespace-nowrap text-sm font-semibold text-slate-800';
             priceCell.textContent = formatCurrency(item.price || 0);
             priceCell.setAttribute('role', 'cell');
             row.appendChild(priceCell);
 
             // Celda Acciones
             const actionsCell = document.createElement('td');
-            actionsCell.className = 'px-4 py-3 text-center whitespace-nowrap text-sm font-medium flex justify-center space-x-6';
+            actionsCell.className = 'px-4 py-3 text-center whitespace-nowrap text-sm font-medium flex justify-center space-x-5';
             actionsCell.setAttribute('role', 'cell');
-            
-            // Botón de editar (lápiz fucsia)
+
             const editButton = document.createElement('button');
-            editButton.className = 'text-brand-fuchsia hover:text-brand-fuchsia-dark editItemBtn';
+            editButton.className = 'text-brand-primary hover:text-brand-primary-dark editItemBtn p-1.5 rounded-lg hover:bg-slate-100 transition';
             editButton.dataset.itemName = item.name;
             editButton.innerHTML = '<i class="fas fa-pencil-alt" aria-hidden="true"></i>';
             editButton.setAttribute('aria-label', `Editar ${item.name}`);
-            editButton.title = 'Editar prenda';
+            editButton.title = 'Editar prenda y talles';
             actionsCell.appendChild(editButton);
-            
-            // Botón de eliminar (basura roja)
+
             const deleteButton = document.createElement('button');
-            deleteButton.className = 'text-red-600 hover:text-red-800 deleteItemBtn';
+            deleteButton.className = 'text-rose-600 hover:text-rose-800 deleteItemBtn p-1.5 rounded-lg hover:bg-rose-50 transition';
             deleteButton.dataset.itemName = item.name;
             deleteButton.innerHTML = '<i class="fas fa-trash-alt" aria-hidden="true"></i>';
             deleteButton.setAttribute('aria-label', `Eliminar ${item.name}`);
             deleteButton.title = 'Eliminar prenda';
             actionsCell.appendChild(deleteButton);
-            
-            row.appendChild(actionsCell);
 
+            row.appendChild(actionsCell);
             stockTableBody.appendChild(row);
         });
     }
+    window.refreshStockTable = renderStockTable;
 
     /** Maneja el envío del formulario para agregar una nueva prenda. */
     function handleAddItem(event) {
@@ -321,7 +430,9 @@ function initStockPage() {
         const itemNameInput = document.getElementById('itemName');
         const itemCostPriceInput = document.getElementById('itemCostPrice');
         const itemPriceInput = document.getElementById('itemPrice');
+        const itemCategoryInput = document.getElementById('itemCategory');
         const name = itemNameInput.value.trim();
+        const category = itemCategoryInput ? itemCategoryInput.value : 'General';
         const costPrice = parseFloat(itemCostPriceInput.value); // Ya no dividimos por 1000
         const price = parseFloat(itemPriceInput.value); // Ya no dividimos por 1000
 
@@ -352,6 +463,7 @@ function initStockPage() {
         // Crear nuevo item con color
         const newItem = {
             name: name,
+            category: category,
             costPrice: costPrice,
             price: price,
             color: color,
@@ -527,26 +639,109 @@ function initStockPage() {
         });
     }
 
-    // Event delegation para botones de eliminar, editar y cambios en inputs
-    document.addEventListener('click', function(event) {
-        // Botón eliminar
-        if (event.target.closest('.deleteItemBtn')) {
-            const button = event.target.closest('.deleteItemBtn');
-            const itemName = button.dataset.itemName;
-            handleDeleteItem(itemName);
+    // Event delegation para botones de eliminar, editar y cambios en inputs (registrar una sola vez en document)
+    if (!window.__BELLA_STOCK_DOC_LISTENERS__) {
+        window.__BELLA_STOCK_DOC_LISTENERS__ = true;
+        document.addEventListener('click', function(event) {
+            if (document.body.id !== 'page-stock') return;
+            if (event.target.closest('.deleteItemBtn')) {
+                const button = event.target.closest('.deleteItemBtn');
+                const itemName = button.dataset.itemName;
+                handleDeleteItem(itemName);
+            }
+            if (event.target.closest('.editItemBtn')) {
+                const button = event.target.closest('.editItemBtn');
+                const itemName = button.dataset.itemName;
+                setupEditStockModal(itemName);
+            }
+        });
+
+        document.addEventListener('change', function(event) {
+            if (document.body.id !== 'page-stock') return;
+            handleQuantityChange(event);
+        });
+    }
+
+    document.getElementById('stockSearchInput')?.addEventListener('input', renderStockTable);
+    document.getElementById('stockCategoryFilter')?.addEventListener('change', renderStockTable);
+    document.getElementById('stockStatusFilter')?.addEventListener('change', renderStockTable);
+    document.getElementById('exportStockCsvBtn')?.addEventListener('click', () => {
+        const stock = getStockData();
+        const rows = [
+            ['Prenda', 'Categoría', 'Precio Costo', 'Precio Venta', 'S', 'M', 'L', 'XL', 'O', 'Total Unidades'],
+            ...stock.map(i => {
+                const sz = i.sizes || {};
+                const total = SIZES.reduce((acc, s) => acc + (Number(sz[s]) || 0), 0);
+                return [i.name, i.category || 'General', i.costPrice || 0, i.price || 0, sz.S || 0, sz.M || 0, sz.L || 0, sz.XL || 0, sz.O || 0, total];
+            })
+        ];
+        downloadCsv(`stock_${new Date().toISOString().split('T')[0]}.csv`, rows);
+    });
+
+    let lastSelectedCategory = 'General';
+
+    function renderCategorySelects(selectedCategory = null) {
+        const categories = getAllCategories();
+        const itemCategorySelect = document.getElementById('itemCategory');
+        const filterSelect = document.getElementById('stockCategoryFilter');
+
+        if (itemCategorySelect) {
+            const currentVal = selectedCategory || (itemCategorySelect.value !== '__add_new__' ? itemCategorySelect.value : lastSelectedCategory) || 'General';
+            itemCategorySelect.innerHTML =
+                categories.map(c => `<option value="${c}">${c}</option>`).join('') +
+                `<option value="__add_new__">+ Agregar categoría...</option>`;
+            itemCategorySelect.value = categories.includes(currentVal) ? currentVal : 'General';
+            lastSelectedCategory = itemCategorySelect.value;
         }
-        
-        // Botón editar
-        if (event.target.closest('.editItemBtn')) {
-            const button = event.target.closest('.editItemBtn');
-            const itemName = button.dataset.itemName;
-            setupEditStockModal(itemName);
+
+        if (filterSelect) {
+            const currentFilter = filterSelect.value || 'all';
+            filterSelect.innerHTML = `<option value="all">Todas las categorías</option>` +
+                categories.map(c => `<option value="${c}">${c}</option>`).join('');
+            filterSelect.value = currentFilter === 'all' || categories.includes(currentFilter) ? currentFilter : 'all';
+        }
+    }
+
+    const itemCategorySelect = document.getElementById('itemCategory');
+    const addCategoryForm = document.getElementById('addCategoryForm');
+    const newCategoryInput = document.getElementById('newCategoryInput');
+    const cancelCategoryBtn = document.getElementById('cancelCategoryBtn');
+    const closeAddCategoryModalBtn = document.getElementById('closeAddCategoryModal');
+
+    const closeCategoryModal = () => {
+        closeModal('addCategoryModal');
+        if (itemCategorySelect && itemCategorySelect.value === '__add_new__') {
+            itemCategorySelect.value = lastSelectedCategory || 'General';
+        }
+        if (newCategoryInput) newCategoryInput.value = '';
+    };
+
+    itemCategorySelect?.addEventListener('change', () => {
+        if (itemCategorySelect.value === '__add_new__') {
+            openModal('addCategoryModal');
+            setTimeout(() => newCategoryInput?.focus(), 50);
+        } else {
+            lastSelectedCategory = itemCategorySelect.value;
         }
     });
 
-    document.addEventListener('change', function(event) {
-        handleQuantityChange(event);
+    cancelCategoryBtn?.addEventListener('click', closeCategoryModal);
+    closeAddCategoryModalBtn?.addEventListener('click', closeCategoryModal);
+
+    addCategoryForm?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const rawName = newCategoryInput?.value.trim();
+        if (!rawName) return;
+        const created = addCustomCategory(rawName);
+        if (created) {
+            renderCategorySelects(created);
+            showMessage(`Categoría "${created}" agregada.`, 'success');
+        }
+        if (newCategoryInput) newCategoryInput.value = '';
+        closeModal('addCategoryModal');
     });
+
+    renderCategorySelects();
 
     // Renderizar tabla inicial
     renderStockTable();
@@ -557,7 +752,37 @@ function initStockPage() {
 // --- LÓGICA ESPECÍFICA DE LA PÁGINA DE CLIENTES (clientes.html) ---
 // ==========================================================================
 
-/** Renderiza la tabla de clientes. */
+/** Arma el enlace de WhatsApp con el resumen de cuenta del cliente. */
+function openClientWhatsApp(client) {
+    const brand = window.__BELLA_BRAND_SETTINGS__ || { businessName: 'Bella Indumentaria Femenina', paymentAlias: '' };
+    const purchases = (client.movements || []).filter(m => m.type === 'compra').slice(-5);
+    const lines = [
+        `Hola ${client.name}! Te escribimos de *${brand.businessName}*.`,
+        ''
+    ];
+    if (purchases.length > 0) {
+        lines.push('Últimas prendas registradas:');
+        purchases.forEach(p => {
+            lines.push(`• ${p.item} (Talle ${p.size} x${p.quantity}) - ${formatCurrency(p.price)}`);
+        });
+        lines.push('');
+    }
+    if ((client.debt || 0) > 0) {
+        lines.push(`Tu saldo pendiente actual es de *${formatCurrency(client.debt)}*.`);
+        if (brand.paymentAlias) {
+            lines.push(`Podés transferir al Alias/CBU: *${brand.paymentAlias}*`);
+        }
+    } else {
+        lines.push('¡Tu cuenta se encuentra al día! Muchas gracias por tu compra.');
+    }
+
+    const cleanPhone = (client.phone || '').replace(/[^\d]/g, '');
+    const text = encodeURIComponent(lines.join('\n'));
+    const url = cleanPhone ? `https://wa.me/${cleanPhone}?text=${text}` : `https://wa.me/?text=${text}`;
+    window.open(url, '_blank', 'noopener');
+}
+
+/** Renderiza la tabla de clientes con buscador y filtros. */
 function renderClientsTable() {
     const clientsTableBody = document.getElementById('clientsTableBody');
     if (!clientsTableBody) {
@@ -565,59 +790,88 @@ function renderClientsTable() {
         return;
     }
 
-    const clients = getClientsData();
+    const searchQuery = (document.getElementById('clientSearchInput')?.value || '').trim().toLowerCase();
+    const filterValue = document.getElementById('clientFilterSelect')?.value || 'all';
+
+    let clients = getClientsData();
+    clients.sort((a, b) => a.name.localeCompare(b.name));
+
+    clients = clients.filter(client => {
+        const matchesSearch = !searchQuery ||
+            client.name.toLowerCase().includes(searchQuery) ||
+            (client.phone || '').toLowerCase().includes(searchQuery);
+        const hasDebt = (client.debt || 0) > 0;
+        const hasTrials = client.movements && client.movements.some(m => m.type === 'prueba');
+
+        const matchesFilter =
+            filterValue === 'all' ||
+            (filterValue === 'debt' && hasDebt) ||
+            (filterValue === 'clear' && !hasDebt) ||
+            (filterValue === 'trials' && hasTrials);
+
+        return matchesSearch && matchesFilter;
+    });
+
     clientsTableBody.innerHTML = '';
 
     if (clients.length === 0) {
         const emptyRow = document.createElement('tr');
         emptyRow.innerHTML = `
-            <td colspan="4" class="text-center py-4 text-gray-500" role="alert">
-                No hay clientes registrados
+            <td colspan="3" class="text-center py-8 text-slate-400 text-sm" role="alert">
+                No se encontraron clientas con los filtros seleccionados.
             </td>
         `;
         clientsTableBody.appendChild(emptyRow);
         return;
     }
 
-    // Ordenar clientes por nombre
-    clients.sort((a, b) => a.name.localeCompare(b.name));
-
     clients.forEach(client => {
         const row = document.createElement('tr');
-        
-        // Verificar si el cliente tiene pruebas registradas
+        row.className = 'hover:bg-slate-50/80 transition';
         const hasTrials = client.movements && client.movements.some(movement => movement.type === 'prueba');
-        
+        const debtAmount = Number(client.debt) || 0;
+
         row.innerHTML = `
-            <td class="px-4 py-2">${client.name}</td>
-            <td class="px-4 py-2">
-                <span class="text-red-600 font-semibold">${formatCurrency(client.debt || 0)}</span>
+            <td class="px-4 py-3">
+                <div class="font-semibold text-slate-800 text-sm">${client.name}</div>
+                ${client.phone ? `<div class="text-xs text-slate-400 mt-0.5"><i class="fab fa-whatsapp text-emerald-500 mr-1"></i>${client.phone}</div>` : ''}
             </td>
-            <td class="px-4 py-2 text-center">
-                <button class="action-btn text-green-600 hover:text-green-800 mx-1" 
-                        data-client-id="${client.id}" 
+            <td class="px-4 py-3">
+                <span class="${debtAmount > 0 ? 'text-rose-600 bg-rose-50 border-rose-200' : 'text-emerald-700 bg-emerald-50 border-emerald-200'} px-2.5 py-0.5 rounded-full text-xs font-semibold border">
+                    ${debtAmount > 0 ? formatCurrency(debtAmount) : 'Al día'}
+                </span>
+            </td>
+            <td class="px-4 py-3 text-center whitespace-nowrap">
+                <button class="action-btn text-emerald-600 hover:text-emerald-800 mx-0.5"
+                        data-client-id="${client.id}"
                         data-action="purchase"
-                        title="Agregar compra">
+                        title="Registrar compra, pago o prueba">
                     <i class="fas fa-plus"></i>
                 </button>
-                <button class="action-btn text-blue-600 hover:text-blue-800 mx-1" 
-                        data-client-id="${client.id}" 
+                <button class="action-btn text-blue-600 hover:text-blue-800 mx-0.5"
+                        data-client-id="${client.id}"
                         data-action="movements"
-                        title="Ver movimientos">
+                        title="Ver movimientos y PDF">
                     <i class="fas fa-eye"></i>
                 </button>
+                <button class="action-btn text-emerald-500 hover:text-emerald-700 mx-0.5"
+                        data-client-id="${client.id}"
+                        data-action="whatsapp"
+                        title="Enviar resumen por WhatsApp">
+                    <i class="fab fa-whatsapp"></i>
+                </button>
                 ${hasTrials ? `
-                <button class="action-btn text-yellow-500 hover:text-yellow-700 mx-1" 
-                        data-client-id="${client.id}" 
+                <button class="action-btn text-amber-500 hover:text-amber-700 mx-0.5"
+                        data-client-id="${client.id}"
                         data-action="trials"
-                        title="Ver pruebas">
+                        title="Ver pruebas pendientes">
                     <i class="fas fa-exclamation-triangle"></i>
                 </button>
                 ` : ''}
-                <button class="action-btn text-red-600 hover:text-red-800 mx-1" 
-                        data-client-id="${client.id}" 
+                <button class="action-btn text-rose-600 hover:text-rose-800 mx-0.5"
+                        data-client-id="${client.id}"
                         data-action="delete"
-                        title="Eliminar cliente">
+                        title="Eliminar clienta">
                     <i class="fas fa-trash"></i>
                 </button>
             </td>
@@ -625,6 +879,7 @@ function renderClientsTable() {
         clientsTableBody.appendChild(row);
     });
 }
+window.refreshClientsTable = renderClientsTable;
 
 /** Inicializa la página de clientes. */
 function initClientsPage() {
@@ -637,6 +892,154 @@ function initClientsPage() {
 
     // Renderizar tabla inicial
     renderClientsTable();
+
+    document.getElementById('clientSearchInput')?.addEventListener('input', renderClientsTable);
+    document.getElementById('clientFilterSelect')?.addEventListener('change', renderClientsTable);
+    document.getElementById('exportClientsCsvBtn')?.addEventListener('click', () => {
+        const clients = getClientsData();
+        const rows = [
+            ['Nombre', 'Teléfono', 'Deuda Actual', 'Cantidad de Movimientos'],
+            ...clients.map(c => [c.name, c.phone || '', c.debt || 0, (c.movements || []).length])
+        ];
+        downloadCsv(`clientes_${new Date().toISOString().split('T')[0]}.csv`, rows);
+    });
+
+    // Menú desplegable visual de contactos sincronizados desde Google
+    const clientNameInput = document.getElementById('clientName');
+    const clientPhoneInput = document.getElementById('clientPhone');
+    const contactsDropdown = document.getElementById('clientContactsDropdown');
+    const toggleContactsBtn = document.getElementById('toggleContactsDropdownBtn');
+
+    function getSyncedGoogleContacts() {
+        try {
+            const parsed = JSON.parse(localStorage.getItem('bella_google_contacts') || '[]');
+            return Array.isArray(parsed) ? parsed : [];
+        } catch {
+            return [];
+        }
+    }
+
+    function renderContactsDropdown(filterText = '') {
+        if (!contactsDropdown) return;
+        const contacts = getSyncedGoogleContacts();
+        const query = filterText.trim().toLowerCase();
+        const matches = contacts.filter(c =>
+            !query ||
+            (c.name || '').toLowerCase().includes(query) ||
+            (c.phone || '').toLowerCase().includes(query)
+        );
+
+        if (contacts.length === 0) {
+            const syncErr = localStorage.getItem('bella_google_contacts_error');
+            contactsDropdown.innerHTML = `
+                <div class="p-4 text-xs text-slate-500 text-center space-y-1">
+                    <p>Todavía no hay contactos de Google cargados. Cerrá sesión y volvé a entrar con Google para otorgar el permiso, o escribí el nombre manualmente.</p>
+                    ${syncErr ? `<p class="text-rose-600 font-medium break-words">Detalle: ${syncErr}</p>` : ''}
+                </div>`;
+            return;
+        }
+
+        if (matches.length === 0) {
+            contactsDropdown.innerHTML = `
+                <div class="p-3 text-xs text-slate-400 text-center">
+                    Sin coincidencias en tus contactos. Podés agregarla como clienta nueva.
+                </div>`;
+            return;
+        }
+
+        contactsDropdown.innerHTML = matches.map((c, idx) => `
+            <button type="button" data-dropdown-contact-idx="${idx}"
+                    class="w-full text-left px-4 py-2.5 hover:bg-brand-primary-soft transition flex items-center justify-between gap-2">
+                <span class="text-sm font-medium text-slate-800 truncate">${c.name}</span>
+                <span class="text-xs text-slate-400 shrink-0">${c.phone || ''}</span>
+            </button>
+        `).join('');
+
+        contactsDropdown.querySelectorAll('[data-dropdown-contact-idx]').forEach((btn, idx) => {
+            btn.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                const picked = matches[idx];
+                if (!picked) return;
+                if (clientNameInput) clientNameInput.value = picked.name;
+                if (clientPhoneInput) clientPhoneInput.value = picked.phone || '';
+                contactsDropdown.classList.add('hidden');
+            });
+        });
+    }
+
+    function openContactsDropdown() {
+        if (!contactsDropdown) return;
+        renderContactsDropdown(clientNameInput?.value || '');
+        contactsDropdown.classList.remove('hidden');
+    }
+
+    clientNameInput?.addEventListener('focus', openContactsDropdown);
+    clientNameInput?.addEventListener('input', openContactsDropdown);
+
+    toggleContactsBtn?.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (!contactsDropdown) return;
+        if (contactsDropdown.classList.contains('hidden')) {
+            openContactsDropdown();
+            clientNameInput?.focus();
+        } else {
+            contactsDropdown.classList.add('hidden');
+        }
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!contactsDropdown || contactsDropdown.classList.contains('hidden')) return;
+        if (!e.target.closest('#clientContactsDropdown') && !e.target.closest('#clientName') && !e.target.closest('#toggleContactsDropdownBtn')) {
+            contactsDropdown.classList.add('hidden');
+        }
+    });
+
+    window.addEventListener('bellaDataSynced', (e) => {
+        if (e.detail?.source === 'googleContacts' || e.detail?.source === 'initial') {
+            if (contactsDropdown && !contactsDropdown.classList.contains('hidden')) {
+                renderContactsDropdown(clientNameInput?.value || '');
+            }
+        }
+    });
+
+    document.getElementById('addToPurchaseCartBtn')?.addEventListener('click', () => {
+        const itemSelect = document.getElementById('purchaseItemSelect');
+        const sizeSelect = document.getElementById('purchaseSizeSelect');
+        const quantityInput = document.getElementById('purchaseQuantity');
+        const itemName = itemSelect.value;
+        const size = sizeSelect.value;
+        const quantity = parseInt(quantityInput.value, 10) || 1;
+        const selectedOption = itemSelect.options[itemSelect.selectedIndex];
+        const unitPrice = parseFloat(selectedOption?.dataset?.price);
+
+        if (!itemName || !size || isNaN(unitPrice)) {
+            showMessage('Seleccioná una prenda y talle para agregar a la lista.', 'error', 'purchaseMessageArea');
+            return;
+        }
+
+        const stockData = getStockData();
+        const stockItem = stockData.find(i => i.name === itemName);
+        const available = stockItem?.sizes?.[size] || 0;
+        const alreadyInCart = (window.__purchaseCart || [])
+            .filter(c => c.itemName === itemName && c.size === size)
+            .reduce((acc, c) => acc + c.quantity, 0);
+
+        if (available < alreadyInCart + quantity) {
+            showMessage(`No hay suficiente stock disponible para ${itemName} (${size}).`, 'error', 'purchaseMessageArea');
+            return;
+        }
+
+        if (!window.__purchaseCart) window.__purchaseCart = [];
+        window.__purchaseCart.push({ itemName, size, quantity, unitPrice, total: unitPrice * quantity });
+        renderPurchaseCart();
+
+        itemSelect.value = '';
+        sizeSelect.innerHTML = '<option value="">-- Selecciona un talle --</option>';
+        sizeSelect.disabled = true;
+        quantityInput.value = 1;
+        document.getElementById('purchaseItemPrice').textContent = '--';
+        document.getElementById('purchaseAvailableStock').textContent = '--';
+    });
 
     // Agregar cliente
     const addClientForm = document.getElementById('addClientForm');
@@ -654,7 +1057,7 @@ function initClientsPage() {
 
         switch (action) {
             case 'purchase':
-                document.getElementById('registerClientName').textContent = button.closest('tr').querySelector('td:first-child').textContent;
+                document.getElementById('registerClientName').textContent = button.closest('tr').querySelector('td:first-child .font-semibold')?.textContent || button.closest('tr').querySelector('td:first-child').textContent;
                 document.getElementById('registerPurchaseBtn').dataset.clientId = clientId;
                 document.getElementById('registerPaymentBtn').dataset.clientId = clientId;
                 document.getElementById('registerTryBtn').dataset.clientId = clientId;
@@ -663,6 +1066,11 @@ function initClientsPage() {
             case 'movements':
                 setupMovementsModal(clientId);
                 break;
+            case 'whatsapp': {
+                const c = getClientsData().find(item => item.id === clientId);
+                if (c) openClientWhatsApp(c);
+                break;
+            }
             case 'trials':
                 setupTrialsModal(clientId);
                 break;
@@ -770,6 +1178,8 @@ function closeModal(modalId) {
         // Resetear formularios
         if (modalId === 'purchaseModal') {
             document.getElementById('purchaseForm')?.reset();
+            window.__purchaseCart = [];
+            renderPurchaseCart();
             const purchaseSizeSelect = document.getElementById('purchaseSizeSelect');
             if (purchaseSizeSelect) {
                 purchaseSizeSelect.innerHTML = '<option value="">-- Selecciona un talle --</option>';
@@ -790,7 +1200,9 @@ function closeModal(modalId) {
 function handleAddClient(event) {
     event.preventDefault();
     const clientNameInput = document.getElementById('clientName');
+    const clientPhoneInput = document.getElementById('clientPhone');
     const name = clientNameInput.value.trim();
+    const phone = clientPhoneInput ? clientPhoneInput.value.trim() : '';
 
     if (!name) {
         showMessage("El nombre de la clienta no puede estar vacío.", "error");
@@ -808,6 +1220,7 @@ function handleAddClient(event) {
     const newClient = {
         id: getNextClientId(),
         name: name,
+        phone: phone,
         debt: 0,
         movements: []
     };
@@ -816,6 +1229,7 @@ function handleAddClient(event) {
     renderClientsTable();
     showMessage(`Clienta "${name}" agregada correctamente.`, "success");
     clientNameInput.value = '';
+    if (clientPhoneInput) clientPhoneInput.value = '';
 }
 
 function handleDeleteClient(clientId) {
@@ -852,72 +1266,157 @@ function handleDeleteClient(clientId) {
     showMessage(`La clienta "${client.name}" ha sido eliminada correctamente.`, 'success');
 }
 
-// --- Funciones de Modal de Compra ---
-function handleFullPayment() {
+function renderPurchaseCart() {
+    const container = document.getElementById('purchaseCartContainer');
+    const list = document.getElementById('purchaseCartList');
+    const badge = document.getElementById('purchaseCartTotalBadge');
+    const totalEl = document.getElementById('purchaseTotal');
+    const cart = window.__purchaseCart || [];
+
+    if (!container || !list) return;
+
+    if (cart.length === 0) {
+        container.classList.add('hidden');
+        list.innerHTML = '';
+        return;
+    }
+
+    container.classList.remove('hidden');
+    const cartTotal = cart.reduce((acc, item) => acc + item.total, 0);
+    if (badge) badge.textContent = `Total lista: ${formatCurrency(cartTotal)}`;
+    if (totalEl) totalEl.textContent = formatCurrency(cartTotal);
+
+    list.innerHTML = cart.map((c, idx) => `
+        <li class="py-1.5 flex items-center justify-between gap-2">
+            <span class="text-slate-700">${c.itemName} <span class="text-xs text-slate-400">(${c.size} x${c.quantity})</span></span>
+            <div class="flex items-center gap-2">
+                <span class="font-semibold text-slate-800">${formatCurrency(c.total)}</span>
+                <button type="button" data-remove-cart-idx="${idx}" class="text-rose-500 hover:text-rose-700 text-xs">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+        </li>
+    `).join('');
+
+    list.querySelectorAll('[data-remove-cart-idx]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const idx = parseInt(btn.dataset.removeCartIdx, 10);
+            window.__purchaseCart.splice(idx, 1);
+            renderPurchaseCart();
+        });
+    });
+}
+
+function collectPurchaseItems() {
+    const cart = [...(window.__purchaseCart || [])];
+    const itemSelect = document.getElementById('purchaseItemSelect');
+    const sizeSelect = document.getElementById('purchaseSizeSelect');
+    const quantity = parseInt(document.getElementById('purchaseQuantity').value, 10) || 1;
+    const itemName = itemSelect?.value;
+    const size = sizeSelect?.value;
+
+    if (itemName && size) {
+        const selectedOption = itemSelect.options[itemSelect.selectedIndex];
+        const unitPrice = parseFloat(selectedOption?.dataset?.price);
+        if (!isNaN(unitPrice)) {
+            cart.push({ itemName, size, quantity, unitPrice, total: unitPrice * quantity });
+        }
+    }
+    return cart;
+}
+
+function processPurchase(paymentMode) {
     const clientId = parseInt(document.getElementById('purchaseClientId').value, 10);
-    const itemName = document.getElementById('purchaseItemSelect').value;
-    const size = document.getElementById('purchaseSizeSelect').value;
-    const quantity = parseInt(document.getElementById('purchaseQuantity').value) || 1;
     const date = document.getElementById('purchaseDate').value;
-    
-    // Obtener el precio unitario del item seleccionado
-    const selectedOption = document.getElementById('purchaseItemSelect').options[document.getElementById('purchaseItemSelect').selectedIndex];
-    const unitPrice = parseFloat(selectedOption.dataset.price);
-    const total = unitPrice * quantity;
+    const items = collectPurchaseItems();
 
-    if (!clientId || !itemName || !size || !date) {
-        showMessage("Completa todos los campos requeridos.", "error", "purchaseMessageArea");
+    if (!clientId || !date || items.length === 0) {
+        showMessage("Seleccioná al menos una prenda, talle y fecha.", "error", "purchaseMessageArea");
         return;
     }
 
-    let stockData = getStockData();
-    let clientsData = getClientsData();
-    const itemIndex = stockData.findIndex(item => item.name === itemName);
+    const grandTotal = items.reduce((acc, i) => acc + i.total, 0);
+    let partialAmount = 0;
+
+    if (paymentMode === 'partial') {
+        partialAmount = parseFloat(document.getElementById('partialPaymentAmount').value);
+        if (isNaN(partialAmount) || partialAmount <= 0) {
+            showMessage("El monto del pago debe ser mayor a 0.", "error", "purchaseMessageArea");
+            return;
+        }
+        if (partialAmount >= grandTotal) {
+            showMessage(`El monto del pago parcial (${formatCurrency(partialAmount)}) debe ser menor al total (${formatCurrency(grandTotal)}).`, "error", "purchaseMessageArea");
+            return;
+        }
+    }
+
+    const stockData = getStockData();
+    const clientsData = getClientsData();
     const clientIndex = clientsData.findIndex(c => c.id === clientId);
-
-    if (itemIndex === -1 || clientIndex === -1) {
-        showMessage("Error: No se encontró la prenda o la clienta.", "error", "purchaseMessageArea");
+    if (clientIndex === -1) {
+        showMessage("Error: No se encontró la clienta.", "error", "purchaseMessageArea");
         return;
     }
 
-    const item = stockData[itemIndex];
-    const currentStock = item.sizes?.[size] || 0;
-
-    // Verificar si esta compra viene de una prueba
     const isFromTrial = document.getElementById('isFromTrial')?.value === 'true';
 
-    // Solo verificar stock si no viene de una prueba
-    if (!isFromTrial && currentStock < quantity) {
-        showMessage(`No hay suficiente stock disponible para ${itemName} en talle ${size}.`, "error", "purchaseMessageArea");
-        return;
-    }
-
-    // No necesitamos actualizar el stock si viene de una prueba, ya que ya fue descontado
+    // Validar stock acumulado antes de descontar
     if (!isFromTrial) {
-        stockData[itemIndex].sizes[size] = currentStock - quantity;
+        const neededByKey = {};
+        for (const entry of items) {
+            const key = `${entry.itemName}__${entry.size}`;
+            neededByKey[key] = (neededByKey[key] || 0) + entry.quantity;
+        }
+        for (const [key, qtyNeeded] of Object.entries(neededByKey)) {
+            const [name, size] = key.split('__');
+            const stockItem = stockData.find(s => s.name === name);
+            const available = stockItem?.sizes?.[size] || 0;
+            if (available < qtyNeeded) {
+                showMessage(`No hay suficiente stock disponible para ${name} en talle ${size}.`, "error", "purchaseMessageArea");
+                return;
+            }
+        }
+        for (const entry of items) {
+            const stockItem = stockData.find(s => s.name === entry.itemName);
+            stockItem.sizes[entry.size] = (stockItem.sizes[entry.size] || 0) - entry.quantity;
+        }
         saveStockData(stockData);
     }
 
-    // Actualizar Cliente
-    const newMovement = {
-        type: 'compra',
-        date: date,
-        item: itemName,
-        size: size,
-        quantity: quantity,
-        price: total,
-        payment: 'total',
-        amount: total
-    };
     if (!clientsData[clientIndex].movements) clientsData[clientIndex].movements = [];
-    clientsData[clientIndex].movements.push(newMovement);
-    
-    // No sumar deuda ya que es pago total
+
+    let remainingPaid = paymentMode === 'total' ? grandTotal : paymentMode === 'partial' ? partialAmount : 0;
+
+    items.forEach(entry => {
+        const paidForEntry = Math.min(entry.total, remainingPaid);
+        remainingPaid = Math.max(0, remainingPaid - paidForEntry);
+        const entryPaymentType = paidForEntry >= entry.total ? 'total' : paidForEntry > 0 ? 'partial' : 'none';
+
+        clientsData[clientIndex].movements.push({
+            type: 'compra',
+            date: date,
+            item: entry.itemName,
+            size: entry.size,
+            quantity: entry.quantity,
+            price: entry.total,
+            payment: entryPaymentType,
+            amount: paidForEntry
+        });
+    });
+
+    const addedDebt = paymentMode === 'total' ? 0 : paymentMode === 'partial' ? (grandTotal - partialAmount) : grandTotal;
+    clientsData[clientIndex].debt = (clientsData[clientIndex].debt || 0) + addedDebt;
     saveClientsData(clientsData);
 
     closeModal('purchaseModal');
     renderClientsTable();
-    showMessage(`Compra de ${itemName} (${size}) registrada con pago total.`, "success");
+    const resumen = items.length > 1 ? `${items.length} prendas` : `${items[0].itemName} (${items[0].size})`;
+    showMessage(`Compra de ${resumen} registrada correctamente.`, "success");
+}
+
+// --- Funciones de Modal de Compra ---
+function handleFullPayment() {
+    processPurchase('total');
 }
 
 function handlePartialPayment() {
@@ -926,148 +1425,11 @@ function handlePartialPayment() {
         partialPaymentContainer.classList.remove('hidden');
         return;
     }
-
-    const clientId = parseInt(document.getElementById('purchaseClientId').value, 10);
-    const itemName = document.getElementById('purchaseItemSelect').value;
-    const size = document.getElementById('purchaseSizeSelect').value;
-    const quantity = parseInt(document.getElementById('purchaseQuantity').value) || 1;
-    const date = document.getElementById('purchaseDate').value;
-    
-    // Obtener el precio unitario del item seleccionado
-    const selectedOption = document.getElementById('purchaseItemSelect').options[document.getElementById('purchaseItemSelect').selectedIndex];
-    const unitPrice = parseFloat(selectedOption.dataset.price);
-    const total = unitPrice * quantity;
-    
-    const partialAmount = parseFloat(document.getElementById('partialPaymentAmount').value);
-
-    if (!clientId || !itemName || !size || !date) {
-        showMessage("Completa todos los campos requeridos.", "error", "purchaseMessageArea");
-        return;
-    }
-
-    if (isNaN(partialAmount) || partialAmount <= 0) {
-        showMessage("El monto del pago debe ser mayor a 0.", "error", "purchaseMessageArea");
-        return;
-    }
-
-    if (partialAmount >= total) {
-        showMessage(`El monto del pago parcial (${formatCurrency(partialAmount)}) debe ser menor al total (${formatCurrency(total)}).`, "error", "purchaseMessageArea");
-        return;
-    }
-
-    let stockData = getStockData();
-    let clientsData = getClientsData();
-    const itemIndex = stockData.findIndex(item => item.name === itemName);
-    const clientIndex = clientsData.findIndex(c => c.id === clientId);
-
-    if (itemIndex === -1 || clientIndex === -1) {
-        showMessage("Error: No se encontró la prenda o la clienta.", "error", "purchaseMessageArea");
-        return;
-    }
-
-    const item = stockData[itemIndex];
-    const currentStock = item.sizes?.[size] || 0;
-
-    // Verificar si esta compra viene de una prueba
-    const isFromTrial = document.getElementById('isFromTrial')?.value === 'true';
-
-    // Solo verificar stock si no viene de una prueba
-    if (!isFromTrial && currentStock < quantity) {
-        showMessage(`No hay suficiente stock disponible para ${itemName} en talle ${size}.`, "error", "purchaseMessageArea");
-        return;
-    }
-
-    // No necesitamos actualizar el stock si viene de una prueba, ya que ya fue descontado
-    if (!isFromTrial) {
-        stockData[itemIndex].sizes[size] = currentStock - quantity;
-        saveStockData(stockData);
-    }
-
-    // Actualizar Cliente
-    const newMovement = {
-        type: 'compra',
-        date: date,
-        item: itemName,
-        size: size,
-        quantity: quantity,
-        price: total,
-        payment: 'partial',
-        amount: partialAmount
-    };
-    if (!clientsData[clientIndex].movements) clientsData[clientIndex].movements = [];
-    clientsData[clientIndex].movements.push(newMovement);
-    clientsData[clientIndex].debt = (clientsData[clientIndex].debt || 0) + (total - partialAmount);
-    saveClientsData(clientsData);
-
-    closeModal('purchaseModal');
-    renderClientsTable();
-    showMessage(`Compra de ${itemName} (${size}) registrada con pago parcial de ${formatCurrency(partialAmount)}. Deuda restante: ${formatCurrency(total - partialAmount)}`, "success");
+    processPurchase('partial');
 }
 
 function handleNoPayment() {
-    const clientId = parseInt(document.getElementById('purchaseClientId').value, 10);
-    const itemName = document.getElementById('purchaseItemSelect').value;
-    const size = document.getElementById('purchaseSizeSelect').value;
-    const quantity = parseInt(document.getElementById('purchaseQuantity').value) || 1;
-    const date = document.getElementById('purchaseDate').value;
-    
-    // Obtener el precio unitario del item seleccionado
-    const selectedOption = document.getElementById('purchaseItemSelect').options[document.getElementById('purchaseItemSelect').selectedIndex];
-    const unitPrice = parseFloat(selectedOption.dataset.price);
-    const total = unitPrice * quantity;
-
-    if (!clientId || !itemName || !size || !date) {
-        showMessage("Completa todos los campos requeridos.", "error", "purchaseMessageArea");
-        return;
-    }
-
-    let stockData = getStockData();
-    let clientsData = getClientsData();
-    const itemIndex = stockData.findIndex(item => item.name === itemName);
-    const clientIndex = clientsData.findIndex(c => c.id === clientId);
-
-    if (itemIndex === -1 || clientIndex === -1) {
-        showMessage("Error: No se encontró la prenda o la clienta.", "error", "purchaseMessageArea");
-        return;
-    }
-
-    const item = stockData[itemIndex];
-    const currentStock = item.sizes?.[size] || 0;
-
-    // Verificar si esta compra viene de una prueba
-    const isFromTrial = document.getElementById('isFromTrial')?.value === 'true';
-
-    // Solo verificar stock si no viene de una prueba
-    if (!isFromTrial && currentStock < quantity) {
-        showMessage(`No hay suficiente stock disponible para ${itemName} en talle ${size}.`, "error", "purchaseMessageArea");
-        return;
-    }
-
-    // No necesitamos actualizar el stock si viene de una prueba, ya que ya fue descontado
-    if (!isFromTrial) {
-        stockData[itemIndex].sizes[size] = currentStock - quantity;
-        saveStockData(stockData);
-    }
-
-    // Actualizar Cliente
-    const newMovement = {
-        type: 'compra',
-        date: date,
-        item: itemName,
-        size: size,
-        quantity: quantity,
-        price: total,
-        payment: 'none',
-        amount: 0
-    };
-    if (!clientsData[clientIndex].movements) clientsData[clientIndex].movements = [];
-    clientsData[clientIndex].movements.push(newMovement);
-    clientsData[clientIndex].debt = (clientsData[clientIndex].debt || 0) + total;
-    saveClientsData(clientsData);
-
-    closeModal('purchaseModal');
-    renderClientsTable();
-    showMessage(`Compra de ${itemName} (${size}) registrada sin pago. Deuda total: ${formatCurrency(clientsData[clientIndex].debt)}`, "success");
+    processPurchase('none');
 }
 
 function setupPurchaseModal(clientId) {
@@ -1242,115 +1604,238 @@ function setupMovementsModal(clientId) {
         `;
     }
 
-    // Configurar el botón de PDF
+    // Configurar el botón de WhatsApp y PDF
+    const sendWhatsAppBtn = document.getElementById('sendWhatsAppBtn');
+    if (sendWhatsAppBtn) {
+        sendWhatsAppBtn.onclick = () => openClientWhatsApp(client);
+    }
     const generatePdfBtn = document.getElementById('generatePdfBtn');
     generatePdfBtn.onclick = () => generateClientPdf(client);
 
     openModal('movementsModal');
 }
 
-function generateClientPdf(client) {
+function loadImageAsDataUrl(url) {
+    return new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = img.width;
+                canvas.height = img.height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0);
+                resolve(canvas.toDataURL('image/png'));
+            } catch {
+                resolve('');
+            }
+        };
+        img.onerror = () => resolve('');
+        img.src = url;
+    });
+}
+
+async function generateClientPdf(client) {
     try {
-        // Verificar que jsPDF esté disponible
         if (typeof window.jsPDF === 'undefined') {
             throw new Error('La biblioteca jsPDF no está cargada correctamente');
         }
 
-        // Crear el documento PDF
         const doc = new window.jsPDF();
-        
-        // Configuración inicial con estilo femenino y delicado
-        doc.setTextColor(236, 72, 153); // Color fucsia para los títulos
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(22);
-        
-        // Centrar el título principal
+        const brand = window.__BELLA_BRAND_SETTINGS__ || {
+            businessName: 'Talles',
+            businessSubtitle: 'Stock & Clientes',
+            primaryColor: '#F26444',
+            secondaryColor: '#1E2B3E',
+            logoDataUrl: ''
+        };
+
+        const hexToRgbArr = (hex, fallback) => {
+            const clean = (hex || fallback).replace('#', '');
+            const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean.padEnd(6, '0').slice(0, 6);
+            const num = parseInt(full, 16);
+            return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+        };
+
+        const primaryRgb = hexToRgbArr(brand.primaryColor, '#F26444');
+        const secondaryRgb = hexToRgbArr(brand.secondaryColor, '#1E2B3E');
+        const softRowRgb = primaryRgb.map(v => Math.round(v + (255 - v) * 0.92));
+
         const pageWidth = doc.internal.pageSize.getWidth();
-        doc.text('Bella Indumentaria Femenina', pageWidth / 2, 25, { align: 'center' });
-        
-        doc.setTextColor(147, 51, 234); // Color violeta para subtítulos
+        const pageHeight = doc.internal.pageSize.getHeight();
+
+        // 1. Banda superior de cabecera con colores de marca
+        doc.setFillColor(...secondaryRgb);
+        doc.rect(0, 0, pageWidth, 36, 'F');
+        doc.setFillColor(...primaryRgb);
+        doc.rect(0, 36, pageWidth, 2.5, 'F');
+
+        // Logo (personalizado o general de Talles)
+        const logoData = brand.logoDataUrl || await loadImageAsDataUrl('/assets/logo.png');
+        if (logoData) {
+            try {
+                doc.setFillColor(255, 255, 255);
+                doc.circle(24, 18, 11.5, 'F');
+                doc.addImage(logoData, 'PNG', 13.5, 7.5, 21, 21);
+            } catch (e) {
+                console.warn('No se pudo insertar el logo en el PDF:', e);
+            }
+        }
+
+        // Nombre del comercio y subtítulo
+        const titleX = logoData ? 41 : 14;
+        doc.setTextColor(255, 255, 255);
+        doc.setFont('helvetica', 'bold');
         doc.setFontSize(18);
-        doc.text('Historial de Movimientos', pageWidth / 2, 35, { align: 'center' });
-        
-        // Añadir decoración
-        doc.setDrawColor(236, 72, 153); // Color fucsia
-        doc.setLineWidth(0.5);
-        doc.line(20, 40, pageWidth - 20, 40); // Línea decorativa debajo del título
-        
-        doc.setTextColor(0, 0, 0); // Color negro para el contenido
+        doc.text(brand.businessName || 'Talles', titleX, 17);
+
         doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        doc.setTextColor(235, 240, 248);
+        doc.text(brand.businessSubtitle || 'Comprobante de movimientos', titleX, 24);
+
+        // Etiqueta derecha: Comprobante + Fecha
+        doc.setTextColor(255, 255, 255);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.text('COMPROBANTE DE CUENTA', pageWidth - 14, 15, { align: 'right' });
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        doc.text(`Emitido: ${new Date().toLocaleDateString('es-AR')}`, pageWidth - 14, 22, { align: 'right' });
+
+        // 2. Tarjeta de datos de la clienta y saldo
+        doc.setFillColor(...softRowRgb);
+        doc.setDrawColor(...primaryRgb);
+        doc.setLineWidth(0.35);
+        doc.roundedRect(14, 45, pageWidth - 28, 22, 3, 3, 'FD');
+
+        doc.setTextColor(100, 116, 139);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
+        doc.text('CLIENTA', 20, 52);
+
+        doc.setTextColor(15, 23, 42);
+        doc.setFont('helvetica', 'bold');
         doc.setFontSize(12);
-        doc.text(`Cliente: ${client.name || 'Sin nombre'}`, 20, 50);
-        doc.text(`Deuda Actual: ${formatCurrency(client.debt || 0)}`, 20, 58);
-    
-        // Configurar la tabla
-        const headers = ['Fecha', 'Tipo', 'Prenda', 'Talle', 'Cantidad', 'Precio', 'Pago', 'Monto'];
-        const rows = (client.movements || []).sort((a, b) => {
-            const dateA = new Date(a.date || 0);
-            const dateB = new Date(b.date || 0);
-            return dateB - dateA;
+        doc.text(client.name || 'Sin nombre', 20, 59);
+
+        if (client.phone) {
+            doc.setTextColor(100, 116, 139);
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8.5);
+            doc.text(`Tel: ${client.phone}`, 20, 64);
+        }
+
+        const debtVal = Number(client.debt) || 0;
+        doc.setTextColor(100, 116, 139);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
+        doc.text('SALDO ACTUAL', pageWidth - 20, 52, { align: 'right' });
+
+        doc.setFontSize(13);
+        if (debtVal > 0) {
+            doc.setTextColor(220, 38, 38);
+            doc.text(formatCurrency(debtVal), pageWidth - 20, 60, { align: 'right' });
+        } else {
+            doc.setTextColor(5, 150, 105);
+            doc.text('AL DÍA ($0)', pageWidth - 20, 60, { align: 'right' });
+        }
+
+        // 3. Tabla de movimientos
+        const headers = ['Fecha', 'Tipo', 'Prenda', 'Talle', 'Cant.', 'Precio', 'Pago', 'Abonado'];
+        const rows = (client.movements || []).slice().sort((a, b) => {
+            return new Date(b.date || 0) - new Date(a.date || 0);
         }).map(movement => {
-            const formattedDate = movement.date ? new Date(movement.date).toLocaleDateString('es-AR') : 'Sin fecha';
-            const paymentType = movement.payment === 'total' ? 'Total' : 
-                              movement.payment === 'partial' ? 'Parcial' : 
-                              movement.payment === 'none' ? 'Sin pago' : 'Pago';
-            
+            const formattedDate = movement.date ? new Date(movement.date).toLocaleDateString('es-AR') : '-';
+            const tipoLabel = movement.type === 'compra' ? 'Compra' : movement.type === 'pago' ? 'Pago' : movement.type === 'prueba' ? 'Prueba' : '-';
+            const paymentType = movement.type === 'pago' ? 'Abono' :
+                              movement.payment === 'total' ? 'Total' :
+                              movement.payment === 'partial' ? 'Parcial' :
+                              movement.payment === 'none' ? 'Fiado' : '-';
+
             return [
                 formattedDate,
-                movement.type || 'Sin tipo',
-                movement.item || 'Sin prenda',
-                movement.size || 'Sin talle',
-                (movement.quantity || 0).toString(),
+                tipoLabel,
+                movement.item || '-',
+                movement.size || '-',
+                movement.quantity ? String(movement.quantity) : '-',
                 formatCurrency(movement.price || 0),
                 paymentType,
                 formatCurrency(movement.amount || 0)
             ];
         });
 
-        // Configurar el estilo de la tabla con un diseño más delicado
         doc.autoTable({
-            startY: 65,
+            startY: 74,
+            margin: { left: 14, right: 14 },
             head: [headers],
-            body: rows.length > 0 ? rows : [['No hay movimientos registrados']],
-            theme: 'grid',
+            body: rows.length > 0 ? rows : [['-', '-', 'No hay movimientos registrados', '-', '-', '-', '-', '-']],
+            theme: 'striped',
             headStyles: {
-                fillColor: [236, 72, 153], // Color fucsia
+                fillColor: primaryRgb,
                 textColor: 255,
-                fontSize: 10,
+                fontSize: 9,
                 fontStyle: 'bold',
-                halign: 'center'
+                halign: 'center',
+                cellPadding: 3.5
             },
             styles: {
-                fontSize: 9,
+                fontSize: 8.5,
                 cellPadding: 3,
-                lineColor: [236, 72, 153], // Bordes en color fucsia
-                lineWidth: 0.1
+                textColor: [30, 41, 59],
+                lineColor: [226, 232, 240],
+                lineWidth: 0.15
             },
             alternateRowStyles: {
-                fillColor: [252, 231, 243] // Color rosa claro para filas alternas
+                fillColor: softRowRgb
             },
             columnStyles: {
-                0: { cellWidth: 25 }, // Fecha
-                1: { cellWidth: 20 }, // Tipo
-                2: { cellWidth: 40 }, // Prenda
-                3: { cellWidth: 15 }, // Talle
-                4: { cellWidth: 15 }, // Cantidad
-                5: { cellWidth: 25 }, // Precio
-                6: { cellWidth: 20 }, // Pago
-                7: { cellWidth: 25 }  // Monto
+                0: { cellWidth: 22, halign: 'center' },
+                1: { cellWidth: 18, halign: 'center' },
+                2: { cellWidth: 48 },
+                3: { cellWidth: 14, halign: 'center' },
+                4: { cellWidth: 14, halign: 'center' },
+                5: { cellWidth: 23, halign: 'right' },
+                6: { cellWidth: 18, halign: 'center' },
+                7: { cellWidth: 25, halign: 'right', fontStyle: 'bold' }
             },
-            didDrawPage: function(data) {
-                // Añadir pie de página
+            didDrawPage: function() {
                 doc.setFontSize(8);
-                doc.setTextColor(150, 150, 150);
-                doc.text('Bella Indumentaria Femenina - Documento generado el ' + new Date().toLocaleDateString('es-AR'), 20, doc.internal.pageSize.height - 10);
+                doc.setTextColor(148, 163, 184);
+                doc.text(`${brand.businessName || 'Talles'} · Documento generado el ${new Date().toLocaleDateString('es-AR')}`, pageWidth / 2, pageHeight - 10, { align: 'center' });
             }
         });
 
-        // Guardar el PDF
-        const fileName = `historial_${(client.name || 'cliente').replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.pdf`;
+        // 4. Bloque inferior de datos para transferir / contacto
+        const finalY = (doc.lastAutoTable?.finalY || 90) + 10;
+        const contactParts = [
+            brand.paymentAlias ? `Alias / CBU: ${brand.paymentAlias}` : '',
+            brand.businessPhone ? `WhatsApp: ${brand.businessPhone}` : '',
+            brand.businessInstagram ? `Instagram: ${brand.businessInstagram}` : ''
+        ].filter(Boolean);
+
+        if (finalY + 24 < pageHeight - 15) {
+            doc.setFillColor(248, 250, 252);
+            doc.setDrawColor(203, 213, 225);
+            doc.setLineWidth(0.3);
+            doc.roundedRect(14, finalY, pageWidth - 28, contactParts.length > 0 ? 20 : 13, 2.5, 2.5, 'FD');
+
+            doc.setTextColor(...secondaryRgb);
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(9.5);
+            doc.text('¡Muchas gracias por tu compra!', 20, finalY + 7);
+
+            if (contactParts.length > 0) {
+                doc.setTextColor(71, 85, 105);
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(8.5);
+                doc.text(contactParts.join('   |   '), 20, finalY + 14);
+            }
+        }
+
+        const fileName = `boleta_${(client.name || 'cliente').replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.pdf`;
         doc.save(fileName);
-        
     } catch (error) {
         console.error('Error al generar el PDF:', error);
         showMessage('Error al generar el PDF. Por favor, intente nuevamente.', 'error');
@@ -1848,12 +2333,534 @@ function handleTrialReturn(client, trialIndex) {
 // --- INICIALIZADOR PRINCIPAL ---
 // ==========================================================================
 
-document.addEventListener('DOMContentLoaded', () => {
-    const pageId = document.body.id; // Obtener el ID del body para saber qué página es
+function initDashboardPage() {
+    const stockData = getStockData();
+    const clientsData = getClientsData();
 
-    console.log(`DOM Loaded. Page ID: ${pageId}`);
+    const totalStockUnits = stockData.reduce((acc, item) => {
+        const sizes = item.sizes || {};
+        return acc + Object.values(sizes).reduce((s, qty) => s + (Number(qty) || 0), 0);
+    }, 0);
 
-    // Ejecutar la inicialización correspondiente a la página actual
+    const totalDebt = clientsData.reduce((acc, c) => acc + (Number(c.debt) || 0), 0);
+
+    const now = new Date();
+    const currentMonth = now.getMonth();
+    const currentYear = now.getFullYear();
+
+    let monthlySalesTotal = 0;
+    let monthlySalesCount = 0;
+    const recentMovements = [];
+
+    clientsData.forEach((client) => {
+        (client.movements || []).forEach((m) => {
+            if (m.type === 'compra') {
+                const d = new Date(m.date);
+                if (d.getMonth() === currentMonth && d.getFullYear() === currentYear) {
+                    monthlySalesTotal += Number(m.price) || 0;
+                    monthlySalesCount += 1;
+                }
+            }
+            recentMovements.push({
+                ...m,
+                clientName: client.name || 'Cliente',
+            });
+        });
+    });
+
+    const elStock = document.getElementById('dashTotalStock');
+    const elClients = document.getElementById('dashTotalClients');
+    const elDebt = document.getElementById('dashTotalDebt');
+    const elSales = document.getElementById('dashMonthlySales');
+    const elSalesCount = document.getElementById('dashMonthlySalesCount');
+
+    if (elStock) elStock.textContent = totalStockUnits;
+    if (elClients) elClients.textContent = clientsData.length;
+    if (elDebt) elDebt.textContent = formatCurrency(totalDebt);
+    if (elSales) elSales.textContent = formatCurrency(monthlySalesTotal);
+    if (elSalesCount) elSalesCount.textContent = `${monthlySalesCount} ventas este mes`;
+
+    const recentBody = document.getElementById('dashRecentMovements');
+    if (recentBody) {
+        const top = recentMovements
+            .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0))
+            .slice(0, 5);
+
+        if (top.length === 0) {
+            recentBody.innerHTML = `
+                <tr>
+                    <td colspan="4" class="px-4 py-8 text-center text-slate-400 text-sm">
+                        Todavía no hay movimientos registrados. ¡Empezá cargando tu stock o clientes!
+                    </td>
+                </tr>`;
+        } else {
+            recentBody.innerHTML = top.map((m) => {
+                const isPayment = m.type === 'pago';
+                const badgeClass = isPayment
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-brand-primary-soft text-brand-primary border-brand-primary/20';
+                const monto = isPayment ? (m.amount || 0) : (m.price || 0);
+                return `
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="px-4 py-3 text-sm font-medium text-slate-800">${m.clientName}</td>
+                        <td class="px-4 py-3 text-sm">
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-medium border ${badgeClass}">
+                                ${isPayment ? 'Pago' : (m.item || 'Compra')}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3 text-sm text-slate-500">${m.date ? new Date(m.date).toLocaleDateString('es-AR') : '-'}</td>
+                        <td class="px-4 py-3 text-sm font-semibold text-right text-slate-800">${formatCurrency(monto)}</td>
+                    </tr>`;
+            }).join('');
+        }
+    }
+
+    const lowStockContainer = document.getElementById('dashLowStockList');
+    if (lowStockContainer) {
+        const lowItems = stockData
+            .map((item) => {
+                const sizes = item.sizes || {};
+                const total = Object.values(sizes).reduce((s, q) => s + (Number(q) || 0), 0);
+                return { name: item.name, total, sizes };
+            })
+            .filter((i) => i.total <= 2)
+            .sort((a, b) => a.total - b.total)
+            .slice(0, 6);
+
+        if (lowItems.length === 0) {
+            lowStockContainer.innerHTML = `
+                <div class="text-center py-6 text-slate-400 text-sm">
+                    <i class="fas fa-check-circle text-emerald-500 text-xl mb-2 block"></i>
+                    Todo tu stock está bien abastecido.
+                </div>`;
+        } else {
+            lowStockContainer.innerHTML = lowItems.map((i) => `
+                <div class="flex items-center justify-between p-3 rounded-xl border ${
+                    i.total === 0 ? 'bg-rose-50/70 border-rose-200' : 'bg-amber-50/70 border-amber-200'
+                }">
+                    <span class="text-sm font-medium text-slate-800 truncate pr-2">${i.name}</span>
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0 ${
+                        i.total === 0 ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'
+                    }">
+                        ${i.total === 0 ? 'Sin stock' : `${i.total} u.`}
+                    </span>
+                </div>
+            `).join('');
+        }
+    }
+}
+
+function initRegistrarVentaPage() {
+    const clientSelect = document.getElementById('directSaleClientSelect');
+    const dateInput = document.getElementById('directSaleDate');
+    const itemSelect = document.getElementById('directSaleItemSelect');
+    const sizeSelect = document.getElementById('directSaleSizeSelect');
+    const quantityInput = document.getElementById('directSaleQuantity');
+    const unitPriceEl = document.getElementById('directSaleUnitPrice');
+    const availableStockEl = document.getElementById('directSaleAvailableStock');
+    const totalEl = document.getElementById('directSaleTotal');
+    const cartContainer = document.getElementById('directSaleCartContainer');
+    const cartList = document.getElementById('directSaleCartList');
+    const cartBadge = document.getElementById('directSaleCartBadge');
+    const partialContainer = document.getElementById('directPartialContainer');
+    const partialAmountInput = document.getElementById('directPartialAmount');
+
+    if (!clientSelect || !itemSelect) return;
+
+    let cart = [];
+    let lastSelectedClient = '';
+    if (dateInput) dateInput.value = new Date().toISOString().split('T')[0];
+
+    function populateClientsAndStock(selectedClientId = null) {
+        const prevClient = selectedClientId !== null ? String(selectedClientId) : (clientSelect.value !== '__add_new_client__' ? clientSelect.value : lastSelectedClient);
+        const clients = getClientsData().sort((a, b) => a.name.localeCompare(b.name));
+        clientSelect.innerHTML = '<option value="">-- Selecciona una clienta --</option>' +
+            clients.map(c => `<option value="${c.id}">${c.name}</option>`).join('') +
+            '<option value="__add_new_client__">+ Agregar nueva clienta...</option>';
+        if (prevClient && clients.some(c => String(c.id) === prevClient)) {
+            clientSelect.value = prevClient;
+            lastSelectedClient = prevClient;
+        }
+
+        const prevItem = itemSelect.value;
+        const stock = getStockData().sort((a, b) => a.name.localeCompare(b.name));
+        itemSelect.innerHTML = '<option value="">-- Selecciona una prenda --</option>' +
+            stock.map(i => `<option value="${i.name}" data-price="${i.price}">${i.name} - ${formatCurrency(i.price)}</option>`).join('');
+        if (prevItem) itemSelect.value = prevItem;
+    }
+
+    // Modal rápido de nueva clienta desde el desplegable de Ventas (con dropdown alineado)
+    const quickClientNameInput = document.getElementById('quickClientName');
+    const quickClientPhoneInput = document.getElementById('quickClientPhone');
+    const quickDropdown = document.getElementById('quickContactsDropdown');
+    const toggleQuickContactsBtn = document.getElementById('toggleQuickContactsBtn');
+
+    function renderQuickContactsDropdown(filterText = '') {
+        if (!quickDropdown) return;
+        let contacts = [];
+        try {
+            contacts = JSON.parse(localStorage.getItem('bella_google_contacts') || '[]');
+            if (!Array.isArray(contacts)) contacts = [];
+        } catch {
+            contacts = [];
+        }
+
+        const q = filterText.trim().toLowerCase();
+        const matches = contacts.filter(c =>
+            !q || (c.name || '').toLowerCase().includes(q) || (c.phone || '').toLowerCase().includes(q)
+        );
+
+        if (matches.length === 0) {
+            quickDropdown.innerHTML = `<div class="p-3 text-xs text-slate-400 text-center">Sin coincidencias. Escribí el nombre para crearla.</div>`;
+            return;
+        }
+
+        quickDropdown.innerHTML = matches.map((c, idx) => `
+            <button type="button" data-quick-contact-idx="${idx}"
+                    class="w-full text-left px-3.5 py-2 hover:bg-brand-primary-soft transition flex items-center justify-between gap-2">
+                <span class="text-sm font-medium text-slate-800 truncate">${c.name}</span>
+                <span class="text-xs text-slate-400 shrink-0">${c.phone || ''}</span>
+            </button>
+        `).join('');
+
+        quickDropdown.querySelectorAll('[data-quick-contact-idx]').forEach((btn, idx) => {
+            btn.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                const picked = matches[idx];
+                if (!picked) return;
+                if (quickClientNameInput) quickClientNameInput.value = picked.name;
+                if (quickClientPhoneInput) quickClientPhoneInput.value = picked.phone || '';
+                quickDropdown.classList.add('hidden');
+            });
+        });
+    }
+
+    quickClientNameInput?.addEventListener('focus', () => {
+        renderQuickContactsDropdown(quickClientNameInput.value);
+        quickDropdown?.classList.remove('hidden');
+    });
+
+    quickClientNameInput?.addEventListener('input', () => {
+        renderQuickContactsDropdown(quickClientNameInput.value);
+        quickDropdown?.classList.remove('hidden');
+    });
+
+    toggleQuickContactsBtn?.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (!quickDropdown) return;
+        if (quickDropdown.classList.contains('hidden')) {
+            renderQuickContactsDropdown(quickClientNameInput?.value || '');
+            quickDropdown.classList.remove('hidden');
+            quickClientNameInput?.focus();
+        } else {
+            quickDropdown.classList.add('hidden');
+        }
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!quickDropdown || quickDropdown.classList.contains('hidden')) return;
+        if (!e.target.closest('#quickContactsDropdown') && !e.target.closest('#quickClientName') && !e.target.closest('#toggleQuickContactsBtn')) {
+            quickDropdown.classList.add('hidden');
+        }
+    });
+
+    const closeQuickClient = () => {
+        quickDropdown?.classList.add('hidden');
+        closeModal('quickAddClientModal');
+        if (clientSelect.value === '__add_new_client__') {
+            clientSelect.value = lastSelectedClient || '';
+        }
+        document.getElementById('quickAddClientForm')?.reset();
+    };
+
+    clientSelect.addEventListener('change', () => {
+        if (clientSelect.value === '__add_new_client__') {
+            openModal('quickAddClientModal');
+            setTimeout(() => quickClientNameInput?.focus(), 50);
+        } else {
+            lastSelectedClient = clientSelect.value;
+        }
+    });
+
+    document.getElementById('closeQuickClientModal')?.addEventListener('click', closeQuickClient);
+    document.getElementById('cancelQuickClientBtn')?.addEventListener('click', closeQuickClient);
+
+    document.getElementById('quickAddClientForm')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = quickClientNameInput?.value.trim();
+        const phone = quickClientPhoneInput?.value.trim() || '';
+        if (!name) return;
+
+        const clientsData = getClientsData();
+        const existing = clientsData.find(c => c.name.toLowerCase() === name.toLowerCase());
+        if (existing) {
+            closeModal('quickAddClientModal');
+            populateClientsAndStock(existing.id);
+            showMessage(`Se seleccionó a "${existing.name}" (ya estaba registrada).`, 'success', 'salePageMessageArea');
+            return;
+        }
+
+        const newClient = {
+            id: getNextClientId(),
+            name,
+            phone,
+            debt: 0,
+            movements: [],
+        };
+        clientsData.push(newClient);
+        saveClientsData(clientsData);
+        document.getElementById('quickAddClientForm')?.reset();
+        closeModal('quickAddClientModal');
+        populateClientsAndStock(newClient.id);
+        showMessage(`Clienta "${name}" agregada y seleccionada.`, 'success', 'salePageMessageArea');
+    });
+
+    function updateDirectTotal() {
+        const cartTotal = cart.reduce((acc, i) => acc + i.total, 0);
+        const selectedOption = itemSelect.options[itemSelect.selectedIndex];
+        const unitPrice = parseFloat(selectedOption?.dataset?.price);
+        const qty = parseInt(quantityInput?.value, 10) || 1;
+        const currentTotal = (!isNaN(unitPrice) && sizeSelect.value) ? unitPrice * qty : 0;
+        if (totalEl) totalEl.textContent = formatCurrency(cartTotal + currentTotal);
+    }
+
+    function renderDirectCart() {
+        if (!cartContainer || !cartList) return;
+        if (cart.length === 0) {
+            cartContainer.classList.add('hidden');
+            cartList.innerHTML = '';
+            updateDirectTotal();
+            return;
+        }
+        cartContainer.classList.remove('hidden');
+        const cartTotal = cart.reduce((acc, i) => acc + i.total, 0);
+        if (cartBadge) cartBadge.textContent = `Subtotal lista: ${formatCurrency(cartTotal)}`;
+        cartList.innerHTML = cart.map((c, idx) => `
+            <li class="py-2 flex items-center justify-between gap-2">
+                <span class="text-slate-700 font-medium">${c.itemName} <span class="text-xs text-slate-400">(${c.size} x${c.quantity})</span></span>
+                <div class="flex items-center gap-3">
+                    <span class="font-semibold text-slate-800">${formatCurrency(c.total)}</span>
+                    <button type="button" data-remove-direct-idx="${idx}" class="text-rose-500 hover:text-rose-700 text-xs">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </li>
+        `).join('');
+
+        cartList.querySelectorAll('[data-remove-direct-idx]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                cart.splice(parseInt(btn.dataset.removeDirectIdx, 10), 1);
+                renderDirectCart();
+            });
+        });
+        updateDirectTotal();
+    }
+
+    itemSelect.addEventListener('change', () => {
+        const stock = getStockData();
+        const selected = stock.find(i => i.name === itemSelect.value);
+        sizeSelect.innerHTML = '<option value="">-- Selecciona un talle --</option>';
+        sizeSelect.disabled = !selected;
+        if (availableStockEl) availableStockEl.textContent = '--';
+
+        if (selected) {
+            if (unitPriceEl) unitPriceEl.textContent = formatCurrency(selected.price);
+            SIZES.forEach(s => {
+                if ((selected.sizes?.[s] || 0) > 0) {
+                    const opt = document.createElement('option');
+                    opt.value = s;
+                    opt.textContent = `${s} (${selected.sizes[s]} disponibles)`;
+                    sizeSelect.appendChild(opt);
+                }
+            });
+        } else if (unitPriceEl) {
+            unitPriceEl.textContent = '--';
+        }
+        updateDirectTotal();
+    });
+
+    sizeSelect.addEventListener('change', () => {
+        const stock = getStockData();
+        const selected = stock.find(i => i.name === itemSelect.value);
+        const avail = selected?.sizes?.[sizeSelect.value] || 0;
+        if (availableStockEl) availableStockEl.textContent = sizeSelect.value ? avail : '--';
+        if (quantityInput) quantityInput.max = avail || 1;
+        updateDirectTotal();
+    });
+
+    quantityInput?.addEventListener('input', updateDirectTotal);
+
+    document.getElementById('directAddToCartBtn')?.addEventListener('click', () => {
+        const itemName = itemSelect.value;
+        const size = sizeSelect.value;
+        const qty = parseInt(quantityInput.value, 10) || 1;
+        const unitPrice = parseFloat(itemSelect.options[itemSelect.selectedIndex]?.dataset?.price);
+        if (!itemName || !size || isNaN(unitPrice)) {
+            showMessage('Seleccioná una prenda y talle para agregar.', 'error', 'salePageMessageArea');
+            return;
+        }
+        const stockItem = getStockData().find(i => i.name === itemName);
+        const avail = stockItem?.sizes?.[size] || 0;
+        const inCart = cart.filter(c => c.itemName === itemName && c.size === size).reduce((a, b) => a + b.quantity, 0);
+        if (avail < inCart + qty) {
+            showMessage(`No hay suficiente stock para ${itemName} (${size}).`, 'error', 'salePageMessageArea');
+            return;
+        }
+        cart.push({ itemName, size, quantity: qty, unitPrice, total: unitPrice * qty });
+        renderDirectCart();
+        itemSelect.value = '';
+        sizeSelect.innerHTML = '<option value="">-- Selecciona un talle --</option>';
+        sizeSelect.disabled = true;
+        quantityInput.value = 1;
+        if (unitPriceEl) unitPriceEl.textContent = '--';
+        if (availableStockEl) availableStockEl.textContent = '--';
+    });
+
+    function submitDirectSale(mode) {
+        const clientId = parseInt(clientSelect.value, 10);
+        const date = dateInput?.value;
+        const items = [...cart];
+        if (itemSelect.value && sizeSelect.value) {
+            const unitPrice = parseFloat(itemSelect.options[itemSelect.selectedIndex]?.dataset?.price);
+            const qty = parseInt(quantityInput.value, 10) || 1;
+            if (!isNaN(unitPrice)) {
+                items.push({ itemName: itemSelect.value, size: sizeSelect.value, quantity: qty, unitPrice, total: unitPrice * qty });
+            }
+        }
+
+        if (!clientId || !date || items.length === 0) {
+            showMessage('Seleccioná una clienta, fecha y al menos una prenda.', 'error', 'salePageMessageArea');
+            return;
+        }
+
+        const grandTotal = items.reduce((a, b) => a + b.total, 0);
+        let partialAmount = 0;
+        if (mode === 'partial') {
+            partialAmount = parseFloat(partialAmountInput?.value);
+            if (isNaN(partialAmount) || partialAmount <= 0 || partialAmount >= grandTotal) {
+                showMessage(`Ingresá un monto parcial mayor a $0 y menor a ${formatCurrency(grandTotal)}.`, 'error', 'salePageMessageArea');
+                return;
+            }
+        }
+
+        const stockData = getStockData();
+        const clientsData = getClientsData();
+        const clientIdx = clientsData.findIndex(c => c.id === clientId);
+        if (clientIdx === -1) {
+            showMessage('No se encontró la clienta seleccionada.', 'error', 'salePageMessageArea');
+            return;
+        }
+
+        const needed = {};
+        items.forEach(e => {
+            const k = `${e.itemName}__${e.size}`;
+            needed[k] = (needed[k] || 0) + e.quantity;
+        });
+        for (const [k, q] of Object.entries(needed)) {
+            const [name, sz] = k.split('__');
+            const st = stockData.find(i => i.name === name);
+            if ((st?.sizes?.[sz] || 0) < q) {
+                showMessage(`Stock insuficiente para ${name} (${sz}).`, 'error', 'salePageMessageArea');
+                return;
+            }
+        }
+        items.forEach(e => {
+            const st = stockData.find(i => i.name === e.itemName);
+            st.sizes[e.size] -= e.quantity;
+        });
+        saveStockData(stockData);
+
+        if (!clientsData[clientIdx].movements) clientsData[clientIdx].movements = [];
+        if (mode === 'trial') {
+            items.forEach(e => {
+                clientsData[clientIdx].movements.push({
+                    type: 'prueba',
+                    date,
+                    item: e.itemName,
+                    size: e.size,
+                    quantity: e.quantity,
+                    price: e.unitPrice,
+                });
+            });
+            saveClientsData(clientsData);
+        } else {
+            let remaining = mode === 'total' ? grandTotal : mode === 'partial' ? partialAmount : 0;
+            items.forEach(e => {
+                const paid = Math.min(e.total, remaining);
+                remaining = Math.max(0, remaining - paid);
+                const pType = paid >= e.total ? 'total' : paid > 0 ? 'partial' : 'none';
+                clientsData[clientIdx].movements.push({
+                    type: 'compra',
+                    date,
+                    item: e.itemName,
+                    size: e.size,
+                    quantity: e.quantity,
+                    price: e.total,
+                    payment: pType,
+                    amount: paid,
+                });
+            });
+            const debtToAdd = mode === 'total' ? 0 : mode === 'partial' ? (grandTotal - partialAmount) : grandTotal;
+            clientsData[clientIdx].debt = (clientsData[clientIdx].debt || 0) + debtToAdd;
+            saveClientsData(clientsData);
+        }
+
+        cart = [];
+        renderDirectCart();
+        itemSelect.value = '';
+        sizeSelect.innerHTML = '<option value="">-- Selecciona un talle --</option>';
+        sizeSelect.disabled = true;
+        quantityInput.value = 1;
+        if (unitPriceEl) unitPriceEl.textContent = '--';
+        if (availableStockEl) availableStockEl.textContent = '--';
+        if (partialAmountInput) partialAmountInput.value = '';
+        partialContainer?.classList.add('hidden');
+        populateClientsAndStock();
+        updateDirectTotal();
+
+        if (mode === 'trial') {
+            showMessage(`¡Prueba registrada para ${clientsData[clientIdx].name}! Podés gestionarla luego desde Clientes.`, 'success', 'salePageMessageArea');
+        } else {
+            const msgArea = document.getElementById('salePageMessageArea');
+            if (msgArea) {
+                const clientSnapshot = JSON.parse(JSON.stringify(clientsData[clientIdx]));
+                msgArea.innerHTML = `
+                    <div class="message message-success flex flex-wrap items-center justify-between gap-3">
+                        <span>¡Venta registrada para ${clientSnapshot.name} por ${formatCurrency(grandTotal)}!</span>
+                        <div class="flex gap-2">
+                            <button type="button" id="saleQuickPdfBtn" class="px-3 py-1.5 rounded-lg bg-brand-primary text-white text-xs font-semibold hover:bg-brand-primary-dark transition flex items-center gap-1.5">
+                                <i class="fas fa-file-pdf"></i><span>Descargar Boleta PDF</span>
+                            </button>
+                            <button type="button" id="saleQuickWaBtn" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition flex items-center gap-1.5">
+                                <i class="fab fa-whatsapp"></i><span>WhatsApp</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('saleQuickPdfBtn')?.addEventListener('click', () => generateClientPdf(clientSnapshot));
+                document.getElementById('saleQuickWaBtn')?.addEventListener('click', () => openClientWhatsApp(clientSnapshot));
+            }
+        }
+    }
+
+    document.getElementById('directFullPayBtn')?.addEventListener('click', () => submitDirectSale('total'));
+    document.getElementById('directPartialPayBtn')?.addEventListener('click', () => {
+        if (partialContainer?.classList.contains('hidden')) {
+            partialContainer.classList.remove('hidden');
+            partialAmountInput?.focus();
+        } else {
+            submitDirectSale('partial');
+        }
+    });
+    document.getElementById('directConfirmPartialBtn')?.addEventListener('click', () => submitDirectSale('partial'));
+    document.getElementById('directNoPayBtn')?.addEventListener('click', () => submitDirectSale('none'));
+    document.getElementById('directTrialBtn')?.addEventListener('click', () => submitDirectSale('trial'));
+
+    window.refreshDirectSaleSelects = populateClientsAndStock;
+    populateClientsAndStock();
+}
+
+function runPageInitById(pageId) {
     switch (pageId) {
         case 'page-stock':
             initStockPage();
@@ -1861,16 +2868,53 @@ document.addEventListener('DOMContentLoaded', () => {
         case 'page-clientes':
             initClientsPage();
             break;
+        case 'page-registrar-venta':
+            initRegistrarVentaPage();
+            break;
+        case 'page-estadisticas':
         case 'page-ventas':
             initVentasPage();
             break;
         case 'page-index':
-            // No hay JS específico para index.html por ahora
-            console.log("Index page loaded.");
+            initDashboardPage();
             break;
         default:
-            console.warn("Page ID not recognized or not set on body tag.");
+            break;
     }
+}
+
+window.__BELLA_INIT_PAGE__ = runPageInitById;
+
+document.addEventListener('DOMContentLoaded', () => {
+    runPageInitById(document.body.id);
+
+    // Abrir el selector de calendario nativo al hacer clic en cualquier campo de fecha
+    document.addEventListener('click', (e) => {
+        const dateInput = e.target.closest('input[type="date"]');
+        if (dateInput && typeof dateInput.showPicker === 'function') {
+            try {
+                dateInput.showPicker();
+            } catch {}
+        }
+    });
+
+    // Re-renderizar automáticamente cuando llegan cambios sincronizados desde Firebase
+    window.addEventListener('bellaDataSynced', () => {
+        const pageId = document.body.id;
+        if (pageId === 'page-index') initDashboardPage();
+        if (pageId === 'page-stock' && typeof window.refreshStockTable === 'function') {
+            try { window.refreshStockTable(); } catch {}
+        }
+        if (pageId === 'page-clientes' && typeof window.refreshClientsTable === 'function') {
+            try { window.refreshClientsTable(); } catch {}
+        }
+        if (pageId === 'page-registrar-venta' && typeof window.refreshDirectSaleSelects === 'function') {
+            try { window.refreshDirectSaleSelects(); } catch {}
+        }
+        if (pageId === 'page-estadisticas' || pageId === 'page-ventas') {
+            document.getElementById('applyFilters')?.click();
+        }
+    });
 });
 
 function initVentasPage() {
@@ -1890,43 +2934,170 @@ function initVentasPage() {
     endDateInput.value = today.toISOString().split('T')[0];
 
     // Inicializar gráficos vacíos
-    let prendasChart = null;
-    let tallesChart = null;
+    let timelineChart = null;
+    let topItemsChart = null;
+    let currentVentas = [];
 
-    function actualizarEstadisticas(ventas) {
-        // Obtener datos del stock actual
+    const expenseDateInput = document.getElementById('expenseDate');
+    if (expenseDateInput) {
+        expenseDateInput.value = today.toISOString().split('T')[0];
+    }
+
+    function obtenerPagosEnPeriodo(startDate, endDate) {
+        const clients = getClientsData();
+        let totalPagos = 0;
+        clients.forEach(client => {
+            (client.movements || []).forEach(m => {
+                const moveDate = new Date(m.date);
+                if (moveDate >= startDate && moveDate <= endDate) {
+                    if (m.type === 'compra') {
+                        totalPagos += Number(m.amount) || 0;
+                    } else if (m.type === 'pago') {
+                        totalPagos += Number(m.amount) || 0;
+                    }
+                }
+            });
+        });
+        return totalPagos;
+    }
+
+    function obtenerGastosEnPeriodo(startDate, endDate) {
+        return getExpensesData()
+            .filter(g => {
+                const d = new Date(g.date);
+                return d >= startDate && d <= endDate;
+            })
+            .sort((a, b) => new Date(b.date) - new Date(a.date));
+    }
+
+    function renderExpensesList(gastos) {
+        const container = document.getElementById('expensesListContainer');
+        if (!container) return;
+        if (gastos.length === 0) {
+            container.innerHTML = '<p class="text-slate-400 py-2">No hay gastos registrados en este período.</p>';
+            return;
+        }
+        container.innerHTML = gastos.map(g => `
+            <div class="py-2.5 flex items-center justify-between gap-3">
+                <div>
+                    <span class="font-medium text-slate-800">${g.description}</span>
+                    <span class="text-xs text-slate-400 ml-2">${new Date(g.date).toLocaleDateString('es-AR')}</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span class="font-semibold text-amber-700">${formatCurrency(g.amount)}</span>
+                    <button type="button" data-delete-expense-id="${g.id}" class="text-rose-500 hover:text-rose-700 text-xs">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+        `).join('');
+
+        container.querySelectorAll('[data-delete-expense-id]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = btn.dataset.deleteExpenseId;
+                const updated = getExpensesData().filter(e => String(e.id) !== String(id));
+                saveExpensesData(updated);
+                actualizarDatos();
+            });
+        });
+    }
+
+    function renderCharts(ventas) {
+        if (typeof window.Chart === 'undefined') return;
+        const brand = window.__BELLA_BRAND_SETTINGS__ || { primaryColor: '#D9006C', secondaryColor: '#8A2BE2' };
+
+        const timelineCanvas = document.getElementById('salesTimelineChart');
+        if (timelineCanvas) {
+            const byDate = {};
+            ventas.forEach(v => {
+                const label = new Date(v.date).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' });
+                byDate[label] = (byDate[label] || 0) + (Number(v.price) || 0);
+            });
+            const labels = Object.keys(byDate).reverse();
+            const values = labels.map(l => byDate[l]);
+
+            if (timelineChart) timelineChart.destroy();
+            timelineChart = new window.Chart(timelineCanvas, {
+                type: 'line',
+                data: {
+                    labels,
+                    datasets: [{
+                        label: 'Ventas ($)',
+                        data: values,
+                        borderColor: brand.primaryColor,
+                        backgroundColor: brand.primaryColor + '22',
+                        fill: true,
+                        tension: 0.35,
+                    }],
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                },
+            });
+        }
+
+        const topCanvas = document.getElementById('topItemsChart');
+        if (topCanvas) {
+            const byItem = {};
+            ventas.forEach(v => {
+                byItem[v.item] = (byItem[v.item] || 0) + (Number(v.quantity) || 1);
+            });
+            const sorted = Object.entries(byItem).sort((a, b) => b[1] - a[1]).slice(0, 5);
+            if (topItemsChart) topItemsChart.destroy();
+            topItemsChart = new window.Chart(topCanvas, {
+                type: 'bar',
+                data: {
+                    labels: sorted.map(s => s[0]),
+                    datasets: [{
+                        label: 'Unidades vendidas',
+                        data: sorted.map(s => s[1]),
+                        backgroundColor: brand.secondaryColor,
+                        borderRadius: 8,
+                    }],
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } },
+                },
+            });
+        }
+    }
+
+    function actualizarEstadisticas(ventas, totalCobrado, gastos) {
         const stockData = getStockData();
         const clientsData = getClientsData();
-        
-        // Calcular dinero invertido y proyectado según el stock actual
+
         let dineroInvertido = 0;
         let dineroProyectado = 0;
-        
-        stockData.forEach(item => {
-            // Sumar cantidades de todos los talles
-            const cantidadTotal = Object.values(item.sizes).reduce((sum, cantidad) => sum + cantidad, 0);
-            dineroInvertido += cantidadTotal * item.costPrice;
-            dineroProyectado += cantidadTotal * item.price;
-        });
-        
-        // Calcular ganancia proyectada
-        const gananciaProyectada = dineroProyectado - dineroInvertido;
+        const costByName = {};
 
-        // Calcular total de deudas
+        stockData.forEach(item => {
+            costByName[item.name] = Number(item.costPrice) || 0;
+            const cantidadTotal = Object.values(item.sizes || {}).reduce((sum, cantidad) => sum + (Number(cantidad) || 0), 0);
+            dineroInvertido += cantidadTotal * (Number(item.costPrice) || 0);
+            dineroProyectado += cantidadTotal * (Number(item.price) || 0);
+        });
+
+        const totalVentas = ventas.reduce((sum, venta) => sum + (Number(venta.price) || 0), 0);
+        const costoDeLoVendido = ventas.reduce((sum, v) => sum + ((costByName[v.item] || 0) * (Number(v.quantity) || 1)), 0);
+        const totalGastos = gastos.reduce((sum, g) => sum + (Number(g.amount) || 0), 0);
+        const gananciaNeta = (totalVentas - costoDeLoVendido) - totalGastos;
         const totalDeudas = clientsData.reduce((sum, client) => sum + (client.debt || 0), 0);
 
-        // Actualizar los nuevos indicadores
         document.getElementById('dineroInvertido').textContent = formatCurrency(dineroInvertido);
         document.getElementById('dineroProyectado').textContent = formatCurrency(dineroProyectado);
-        document.getElementById('gananciaProyectada').textContent = formatCurrency(gananciaProyectada);
+        document.getElementById('gananciaProyectada').textContent = formatCurrency(gananciaNeta);
         document.getElementById('totalDeudas').textContent = formatCurrency(totalDeudas);
-
-        // Actualizar totales existentes
-        const totalVentas = ventas.reduce((sum, venta) => sum + venta.price, 0);
-        const cantidadVentas = ventas.length;
-
         document.getElementById('totalVentas').textContent = formatCurrency(totalVentas);
-        document.getElementById('cantidadVentas').textContent = cantidadVentas;
+        document.getElementById('cantidadVentas').textContent = ventas.length;
+        const cobradoEl = document.getElementById('totalCobrado');
+        if (cobradoEl) cobradoEl.textContent = formatCurrency(totalCobrado);
+        const gastosEl = document.getElementById('totalGastos');
+        if (gastosEl) gastosEl.textContent = formatCurrency(totalGastos);
     }
 
     function actualizarTablaVentas(ventas) {
@@ -2005,9 +3176,46 @@ function initVentasPage() {
         }
 
         const ventas = obtenerVentasEnPeriodo(startDate, endDate);
-        actualizarEstadisticas(ventas);
+        const totalCobrado = obtenerPagosEnPeriodo(startDate, endDate);
+        const gastos = obtenerGastosEnPeriodo(startDate, endDate);
+        currentVentas = ventas;
+        actualizarEstadisticas(ventas, totalCobrado, gastos);
         actualizarTablaVentas(ventas);
+        renderExpensesList(gastos);
+        renderCharts(ventas);
     }
+
+    document.getElementById('addExpenseForm')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const date = document.getElementById('expenseDate').value;
+        const description = document.getElementById('expenseDescription').value.trim();
+        const amount = parseFloat(document.getElementById('expenseAmount').value);
+        if (!date || !description || isNaN(amount) || amount <= 0) return;
+
+        const expenses = getExpensesData();
+        expenses.push({ id: getNextClientId(), date, description, amount });
+        saveExpensesData(expenses);
+        document.getElementById('expenseDescription').value = '';
+        document.getElementById('expenseAmount').value = '';
+        actualizarDatos();
+    });
+
+    document.getElementById('exportSalesCsvBtn')?.addEventListener('click', () => {
+        const rows = [
+            ['Fecha', 'Cliente', 'Prenda', 'Talle', 'Cantidad', 'Precio', 'Estado Pago', 'Monto Pagado'],
+            ...currentVentas.map(v => [
+                new Date(v.date).toLocaleDateString('es-AR'),
+                v.clientName,
+                v.item,
+                v.size,
+                v.quantity,
+                v.price,
+                v.payment === 'total' ? 'Pago total' : v.payment === 'partial' ? 'Pago parcial' : 'Sin pagar',
+                v.amount || 0
+            ])
+        ];
+        downloadCsv(`ventas_${new Date().toISOString().split('T')[0]}.csv`, rows);
+    });
 
     // Event listeners
     applyFiltersBtn.addEventListener('click', actualizarDatos);

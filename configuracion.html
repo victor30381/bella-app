@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Personalización de marca, logo y colores">
+    <title>Mi Marca</title>
+    <link rel="icon" type="image/png" href="/assets/logo.png?v=2">
+    <style>html{background:#f8fafc}body{opacity:0}body.app-ready{opacity:1;transition:opacity .15s ease}</style>
+</head>
+<body id="page-configuracion" data-page-title="Mi Marca" class="bg-slate-50 min-h-screen">
+    <div id="app-shell" class="min-h-screen flex flex-col lg:pl-72">
+        <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-5xl w-full mx-auto space-y-6">
+            <div>
+                <h2 class="text-2xl sm:text-3xl font-bold text-slate-800">Personalizar Mi Marca</h2>
+                <p class="text-slate-500 text-sm mt-1">
+                    Adaptá el nombre, el logo y los colores de la aplicación a tu emprendimiento. Los cambios se sincronizan en tu Web, PC y celular.
+                </p>
+            </div>
+
+            <div id="brandMessageArea"></div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Formulario de Configuración -->
+                <form id="brandSettingsForm" class="lg:col-span-2 bg-white rounded-2xl border border-slate-100 shadow-sm p-6 space-y-6">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="sm:col-span-2">
+                            <label for="businessNameInput" class="block text-sm font-medium text-slate-700 mb-1.5">Nombre de la Empresa / Vendedor/a</label>
+                            <input type="text" id="businessNameInput" required
+                                   placeholder="Ej: Sofía Indumentaria"
+                                   class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-primary/30 focus:border-brand-primary">
+                        </div>
+
+                        <div class="sm:col-span-2">
+                            <label for="businessSubtitleInput" class="block text-sm font-medium text-slate-700 mb-1.5">Slogan o Subtítulo</label>
+                            <input type="text" id="businessSubtitleInput"
+                                   placeholder="Ej: Showroom & Venta Online"
+                                   class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-primary/30 focus:border-brand-primary">
+                        </div>
+
+                        <div>
+                            <label for="paymentAliasInput" class="block text-sm font-medium text-slate-700 mb-1.5">Alias / CBU / CVU (para cobros)</label>
+                            <input type="text" id="paymentAliasInput"
+                                   placeholder="Ej: sofia.ropa.mp"
+                                   class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-primary/30 focus:border-brand-primary">
+                        </div>
+
+                        <div>
+                            <label for="businessPhoneInput" class="block text-sm font-medium text-slate-700 mb-1.5">WhatsApp del Negocio</label>
+                            <input type="text" id="businessPhoneInput"
+                                   placeholder="Ej: 11 5555-1234"
+                                   class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-primary/30 focus:border-brand-primary">
+                        </div>
+
+                        <div class="sm:col-span-2">
+                            <label for="businessInstagramInput" class="block text-sm font-medium text-slate-700 mb-1.5">Instagram (opcional)</label>
+                            <input type="text" id="businessInstagramInput"
+                                   placeholder="Ej: @sofiaindumentaria"
+                                   class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-primary/30 focus:border-brand-primary">
+                        </div>
+                    </div>
+
+                    <!-- Logo -->
+                    <div class="border-t border-slate-100 pt-5">
+                        <label class="block text-sm font-medium text-slate-700 mb-3">Logo de tu Marca</label>
+                        <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                            <div class="w-24 h-24 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center p-2 shrink-0">
+                                <img id="logoPreviewImg" src="assets/logo.png" alt="Vista previa del logo" class="max-h-full max-w-full object-contain">
+                            </div>
+                            <div class="space-y-2">
+                                <label class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium cursor-pointer transition">
+                                    <i class="fas fa-upload"></i>
+                                    <span>Subir nuevo logo</span>
+                                    <input type="file" id="logoFileInput" accept="image/*" class="hidden">
+                                </label>
+                                <button type="button" id="resetLogoBtn" class="block text-xs text-slate-500 hover:text-rose-600 transition">
+                                    Restaurar logo general
+                                </button>
+                                <p class="text-xs text-slate-400">Se optimiza automáticamente para la app y los PDFs.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Paletas Predefinidas -->
+                    <div class="border-t border-slate-100 pt-5">
+                        <label class="block text-sm font-medium text-slate-700 mb-3">Paletas Sugeridas</label>
+                        <div id="colorPresetsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+                    </div>
+
+                    <!-- Colores Personalizados -->
+                    <div class="border-t border-slate-100 pt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="primaryColorInput" class="block text-sm font-medium text-slate-700 mb-1.5">Color Principal</label>
+                            <div class="flex items-center gap-3">
+                                <input type="color" id="primaryColorInput" class="w-12 h-10 rounded-lg border border-slate-200 cursor-pointer p-0.5">
+                                <input type="text" id="primaryColorHex" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono uppercase">
+                            </div>
+                        </div>
+                        <div>
+                            <label for="secondaryColorInput" class="block text-sm font-medium text-slate-700 mb-1.5">Color Secundario</label>
+                            <div class="flex items-center gap-3">
+                                <input type="color" id="secondaryColorInput" class="w-12 h-10 rounded-lg border border-slate-200 cursor-pointer p-0.5">
+                                <input type="text" id="secondaryColorHex" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono uppercase">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pt-2 flex flex-wrap gap-3">
+                        <button type="submit" class="px-6 py-2.5 rounded-xl bg-brand-primary hover:bg-brand-primary-dark text-white font-semibold shadow-sm transition flex items-center gap-2">
+                            <i class="fas fa-save"></i>
+                            <span>Guardar y Sincronizar</span>
+                        </button>
+                        <button type="button" id="resetAllBrandBtn" class="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-medium transition">
+                            Restaurar Valores por Defecto
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Tarjeta de Vista Previa en Vivo -->
+                <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 space-y-4 h-fit">
+                    <h3 class="font-semibold text-slate-800">Vista Previa</h3>
+                    <div class="rounded-2xl overflow-hidden border border-slate-100 shadow-sm">
+                        <div class="p-4 text-white bg-gradient-to-r from-brand-primary to-brand-secondary flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-white/95 p-1 flex items-center justify-center shrink-0">
+                                <img id="previewCardLogo" src="assets/logo.png" alt="Logo" class="max-h-full max-w-full object-contain">
+                            </div>
+                            <div class="min-w-0">
+                                <p id="previewCardName" class="font-bold text-sm truncate">Bella Indumentaria</p>
+                                <p id="previewCardSubtitle" class="text-xs text-white/80 truncate">Gestión de Stock</p>
+                            </div>
+                        </div>
+                        <div class="p-4 bg-white space-y-3">
+                            <div class="flex gap-2">
+                                <span class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-brand-primary">Botón Principal</span>
+                                <span class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-brand-secondary">Secundario</span>
+                            </div>
+                            <div class="p-3 rounded-xl bg-brand-primary-soft border border-brand-primary/20 text-xs text-brand-primary font-medium">
+                                Así se verán tus resaltados y PDFs.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+    <script type="module" src="/src/pages/configuracion.js"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Talles</string>
+    <string name="title_activity_main">Talles</string>
+    <string name="package_name">com.talles.app</string>
+    <string name="custom_url_scheme">com.talles.app</string>
+</resources>

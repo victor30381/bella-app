@@ -1,0 +1,17 @@
+{
+  "name": "Talles - Stock & Clientes",
+  "short_name": "Talles",
+  "description": "Sistema de gestión de stock, clientes y ventas sincronizado",
+  "start_url": "./login.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#1E2B3E",
+  "icons": [
+    {
+      "src": "./assets/logo.png",
+      "sizes": "619x625",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,327 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --brand-primary: #D9006C;
+  --brand-primary-dark: #B8005A;
+  --brand-primary-soft: #FDF2F8;
+  --brand-secondary: #8A2BE2;
+  --brand-secondary-dark: #6A1FAD;
+  --brand-secondary-soft: #F5F3FF;
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background:
+    radial-gradient(circle at 10% 10%, var(--brand-primary-soft) 0%, transparent 40%),
+    radial-gradient(circle at 90% 15%, var(--brand-secondary-soft) 0%, transparent 42%),
+    #f8fafc;
+  background-attachment: fixed;
+  color: #1e293b;
+}
+
+/* --- Animaciones de entrada y micro-interacciones --- */
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes modalPop {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+main > * {
+  animation: fadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+main > *:nth-child(1) { animation-delay: 0.02s; }
+main > *:nth-child(2) { animation-delay: 0.07s; }
+main > *:nth-child(3) { animation-delay: 0.12s; }
+main > *:nth-child(4) { animation-delay: 0.17s; }
+main > *:nth-child(5) { animation-delay: 0.22s; }
+
+/* --- Campos de formulario ("folders") bien diferenciados y con vida --- */
+main input:not([type="color"]):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+main select,
+main textarea,
+.modal input:not([type="color"]):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+.modal select,
+.modal textarea {
+  background-color: #f1f5f9 !important;
+  border: 2px solid #cbd5e1 !important;
+  border-radius: 0.85rem !important;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+main input:not([type="color"]):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):hover,
+main select:hover,
+main textarea:hover,
+.modal input:not([type="color"]):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):hover,
+.modal select:hover,
+.modal textarea:hover {
+  background-color: #ffffff !important;
+  border-color: var(--brand-secondary) !important;
+}
+
+main input:not([type="color"]):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):focus,
+main select:focus,
+main textarea:focus,
+.modal input:not([type="color"]):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):focus,
+.modal select:focus,
+.modal textarea:focus {
+  background-color: #ffffff !important;
+  border-color: var(--brand-primary) !important;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand-primary) 18%, transparent) !important;
+  outline: none !important;
+}
+
+/* --- Tarjetas globales con movimiento suave e iluminación neón indirecta --- */
+main .bg-white,
+main .bg-white\/95 {
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s ease, border-color 0.25s ease;
+  box-shadow:
+    0 8px 24px -6px color-mix(in srgb, var(--brand-primary) 16%, transparent),
+    0 4px 16px -6px color-mix(in srgb, var(--brand-secondary) 14%, transparent);
+}
+
+main .bg-white:hover,
+main .bg-white\/95:hover {
+  transform: translateY(-4px);
+  box-shadow:
+    0 18px 36px -8px color-mix(in srgb, var(--brand-primary) 34%, transparent),
+    0 0 26px -4px color-mix(in srgb, var(--brand-secondary) 28%, transparent);
+}
+
+html.dark main .bg-white,
+html.dark main .bg-white\/95 {
+  box-shadow:
+    0 8px 28px -6px color-mix(in srgb, var(--brand-primary) 24%, transparent),
+    0 0 18px -6px color-mix(in srgb, var(--brand-secondary) 22%, transparent);
+}
+
+html.dark main .bg-white:hover,
+html.dark main .bg-white\/95:hover {
+  transform: translateY(-4px);
+  box-shadow:
+    0 20px 42px -8px color-mix(in srgb, var(--brand-primary) 45%, transparent),
+    0 0 32px -2px color-mix(in srgb, var(--brand-secondary) 38%, transparent);
+}
+
+/* Botones con micro-interacción */
+button, a[class*="rounded-"] {
+  transition: transform 0.15s ease, box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+button:active {
+  transform: scale(0.97);
+}
+
+/* Mensajes de feedback */
+.message {
+  padding: 0.875rem 1.1rem;
+  margin-bottom: 1rem;
+  border-radius: 0.9rem;
+  font-weight: 600;
+  font-size: 0.925rem;
+  animation: fadeSlideUp 0.25s ease both;
+}
+
+.message-success {
+  background-color: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #6ee7b7;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.12);
+}
+
+.message-error {
+  background-color: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fca5a5;
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.12);
+}
+
+/* Stock table inputs */
+#stockTable input[type="number"] {
+  max-width: 80px;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.5rem;
+  border: 2px solid #cbd5e1;
+  text-align: center;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+#stockTable input[type=number]::-webkit-inner-spin-button,
+#stockTable input[type=number]::-webkit-outer-spin-button {
+  opacity: 1;
+  height: 28px;
+}
+
+/* Modales modernos con animación pop */
+.modal {
+  display: none;
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  overflow: auto;
+  background-color: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(5px);
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.modal.flex {
+  display: flex;
+}
+
+.modal-content {
+  background-color: #ffffff;
+  margin: auto;
+  padding: 1.75rem;
+  border-radius: 1.25rem;
+  width: 100%;
+  max-width: 600px;
+  position: relative;
+  box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.3);
+  border-top: 4px solid var(--brand-primary);
+  animation: modalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.modal-close-btn {
+  position: absolute;
+  top: 1rem;
+  right: 1.25rem;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #94a3b8;
+  cursor: pointer;
+  line-height: 1;
+  transition: color 0.15s ease, transform 0.15s ease;
+}
+
+.modal-close-btn:hover {
+  color: var(--brand-primary);
+  transform: rotate(90deg);
+}
+
+/* Botones de acción en tabla de clientes */
+.action-btn {
+  padding: 0.45rem;
+  border-radius: 0.6rem;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+  cursor: pointer;
+}
+
+.action-btn:hover {
+  transform: scale(1.15);
+  background-color: #f1f5f9;
+}
+
+.btn-purchase { color: #2563eb; }
+.btn-payment { color: #059669; }
+.btn-movements { color: #4f46e5; }
+.btn-delete { color: #dc2626; }
+
+/* --- Modo Oscuro (html.dark) --- */
+html.dark body {
+  background:
+    radial-gradient(circle at 10% 10%, color-mix(in srgb, var(--brand-primary) 14%, transparent) 0%, transparent 40%),
+    radial-gradient(circle at 90% 15%, color-mix(in srgb, var(--brand-secondary) 14%, transparent) 0%, transparent 42%),
+    #0f172a;
+  color: #f1f5f9;
+}
+
+html.dark #desktop-sidebar,
+html.dark .bg-white,
+html.dark .bg-white\/95,
+html.dark .bg-white\/90,
+html.dark [class*="bg-white/"],
+html.dark .modal-content,
+html.dark #settings-gear-menu,
+html.dark #clientContactsDropdown,
+html.dark #quickContactsDropdown {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+  color: #f1f5f9;
+}
+
+html.dark .bg-sky-50 { background-color: rgba(14, 165, 233, 0.15) !important; }
+html.dark .bg-rose-50, html.dark .bg-rose-50\/70 { background-color: rgba(244, 63, 94, 0.15) !important; }
+html.dark .bg-emerald-50 { background-color: rgba(16, 185, 129, 0.15) !important; }
+html.dark .bg-amber-50, html.dark .bg-amber-50\/70 { background-color: rgba(245, 158, 11, 0.15) !important; }
+html.dark .bg-brand-primary-soft { background-color: color-mix(in srgb, var(--brand-primary) 18%, transparent) !important; }
+html.dark .bg-brand-secondary-soft { background-color: color-mix(in srgb, var(--brand-secondary) 18%, transparent) !important; }
+
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-50\/50,
+html.dark .bg-slate-100 {
+  background-color: #0f172a !important;
+  border-color: #334155 !important;
+}
+
+html.dark .text-slate-800,
+html.dark .text-slate-900,
+html.dark .text-gray-800,
+html.dark .text-gray-900 {
+  color: #f1f5f9 !important;
+}
+
+html.dark .text-slate-700,
+html.dark .text-slate-600,
+html.dark .text-gray-700,
+html.dark .text-gray-600 {
+  color: #cbd5e1 !important;
+}
+
+html.dark .text-slate-500,
+html.dark .text-slate-400,
+html.dark .text-gray-500 {
+  color: #94a3b8 !important;
+}
+
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-200\/70,
+html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #334155 !important;
+}
+
+html.dark main input:not([type="color"]):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+html.dark main select,
+html.dark main textarea,
+html.dark .modal input:not([type="color"]):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+html.dark .modal select,
+html.dark .modal textarea {
+  background-color: #0f172a !important;
+  border-color: #475569 !important;
+  color: #f8fafc !important;
+}
+
+html.dark tr:hover {
+  background-color: rgba(51, 65, 85, 0.45) !important;
+}
+
+html.dark #settings-gear-menu button:hover,
+html.dark #settings-gear-menu a:hover,
+html.dark #clientContactsDropdown button:hover,
+html.dark #quickContactsDropdown button:hover {
+  background-color: #334155 !important;
+}

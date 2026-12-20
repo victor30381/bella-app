@@ -3,172 +3,170 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Sistema de gestión de stock para Bella Indumentaria Femenina">
-    <title>Bella Indumentaria Femenina - Stock</title>
-    <link rel="icon" type="image/x-icon" href="assets/logo.ico.ico">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-    <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="auth-styles.css">
-    <script src="check-auth.js"></script>
+    <meta name="description" content="Gestión de stock">
+    <title>Stock</title>
+    <link rel="icon" type="image/png" href="/assets/logo.png?v=2">
+    <style>html{background:#f8fafc}body{opacity:0}body.app-ready{opacity:1;transition:opacity .15s ease}</style>
 </head>
-<body id="page-stock" class="bg-gray-100 min-h-screen-flex">
+<body id="page-stock" data-page-title="Stock" class="bg-slate-50 min-h-screen">
+    <div id="app-shell" class="min-h-screen flex flex-col lg:pl-72">
+        <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-brand-primary to-brand-secondary text-white flex items-center justify-center text-xl shadow-md">
+                    <i class="fas fa-boxes-stacked"></i>
+                </div>
+                <div>
+                    <h2 class="text-2xl sm:text-3xl font-bold text-slate-800">Gestión de Stock</h2>
+                    <p class="text-slate-500 text-sm mt-0.5">Agregá prendas, actualizá precios y controlá las cantidades por talle.</p>
+                </div>
+            </div>
 
-    <!-- Menú hamburguesa fijo durante scroll -->
-    <div class="mobile-menu-button fixed top-4 right-4 z-50 bg-brand-fuchsia text-white p-3 rounded-full shadow-lg cursor-pointer">
-        <i class="fas fa-bars"></i>
+            <div id="messageArea" role="alert"></div>
+
+            <div class="bg-white p-6 rounded-2xl border border-slate-200/80 border-t-4 border-t-brand-primary shadow-md">
+                <div class="flex items-center gap-2.5 mb-5">
+                    <span class="w-8 h-8 rounded-xl bg-brand-primary-soft text-brand-primary flex items-center justify-center text-sm">
+                        <i class="fas fa-plus"></i>
+                    </span>
+                    <h3 class="text-lg font-bold text-slate-800">Agregar Nueva Prenda</h3>
+                </div>
+                <form id="addItemForm">
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div>
+                            <label for="itemName" class="block text-sm font-medium text-slate-700 mb-1.5">Nombre de la Prenda</label>
+                            <input type="text" id="itemName" name="itemName" required
+                                   placeholder="Ej: Jean Mom Celeste"
+                                   class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl shadow-xs focus:outline-none focus:ring-2 focus:ring-brand-primary/30 focus:border-brand-primary">
+                        </div>
+                        <div>
+                            <label for="itemCategory" class="block text-sm font-medium text-slate-700 mb-1.5">Categoría</label>
+                            <select id="itemCategory" name="itemCategory"
+                                    class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl shadow-xs focus:outline-none focus:ring-2 focus:ring-brand-primary/30 focus:border-brand-primary bg-white">
+                                <option value="General">General</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="itemCostPrice" class="block text-sm font-medium text-slate-700 mb-1.5">Precio de Costo</label>
+                            <input type="number" id="itemCostPrice" name="itemCostPrice" required min="0" step="0.01"
+                                   class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl shadow-xs focus:outline-none focus:ring-2 focus:ring-brand-primary/30 focus:border-brand-primary">
+                        </div>
+                        <div>
+                            <label for="itemPrice" class="block text-sm font-medium text-slate-700 mb-1.5">Precio de Venta</label>
+                            <input type="number" id="itemPrice" name="itemPrice" required min="0" step="0.01"
+                                   class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl shadow-xs focus:outline-none focus:ring-2 focus:ring-brand-primary/30 focus:border-brand-primary">
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <button type="submit" class="bg-brand-primary hover:bg-brand-primary-dark text-white font-semibold py-2.5 px-5 rounded-xl shadow-sm transition duration-200">
+                            <i class="fas fa-plus mr-2"></i>Agregar Prenda
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/80 border-t-4 border-t-brand-secondary shadow-md overflow-hidden">
+                <div class="px-6 py-4 border-b border-slate-100 bg-gradient-to-r from-brand-secondary-soft/40 to-transparent flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                    <h3 class="text-lg font-semibold text-slate-800">Stock Actual</h3>
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <div class="relative flex-1 sm:flex-initial">
+                            <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                            <input type="text" id="stockSearchInput" placeholder="Buscar prenda..."
+                                   class="w-full sm:w-52 pl-8 pr-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-primary/30">
+                        </div>
+                        <select id="stockCategoryFilter" class="px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-brand-primary/30">
+                            <option value="all">Todas las categorías</option>
+                            <option value="General">General</option>
+                            <option value="Remeras y Tops">Remeras y Tops</option>
+                            <option value="Pantalones y Jeans">Pantalones y Jeans</option>
+                            <option value="Vestidos y Monos">Vestidos y Monos</option>
+                            <option value="Abrigos y Buzos">Abrigos y Buzos</option>
+                            <option value="Calzado">Calzado</option>
+                            <option value="Accesorios">Accesorios</option>
+                        </select>
+                        <select id="stockStatusFilter" class="px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-brand-primary/30">
+                            <option value="all">Todo el stock</option>
+                            <option value="low">Stock bajo (≤ 2)</option>
+                            <option value="empty">Sin stock (0)</option>
+                        </select>
+                        <button type="button" id="exportStockCsvBtn" class="px-3.5 py-2 text-sm font-medium rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 transition flex items-center gap-1.5">
+                            <i class="fas fa-file-excel text-emerald-600"></i>
+                            <span>Exportar CSV</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table id="stockTable" class="min-w-full divide-y divide-slate-100" role="grid">
+                        <thead class="bg-slate-50/70">
+                            <tr>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Prenda</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Precio Costo</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Precio Venta</th>
+                                <th scope="col" class="px-4 py-3 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="stockTableBody" class="bg-white divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
     </div>
-
-    <!-- Overlay del menú -->
-    <div class="menu-overlay fixed inset-0 bg-black bg-opacity-50 z-40 hidden transition-opacity duration-300"></div>
-
-    <!-- Menú lateral -->
-    <nav class="side-menu fixed top-0 right-0 h-full w-64 bg-white z-50 transform translate-x-full transition-transform duration-300 shadow-xl overflow-y-auto">
-        <div class="p-4 border-b border-gray-200">
-            <div class="flex justify-between items-center">
-                <h2 class="text-xl font-bold text-brand-fuchsia">Menú</h2>
-                <button class="close-menu text-gray-500 hover:text-gray-700">
-                    <i class="fas fa-times"></i>
-                </button>
-            </div>
-        </div>
-        <div class="py-4">
-            <a href="index.html" class="block py-2 px-4 text-gray-800 hover:bg-brand-fuchsia hover:text-white transition duration-200">
-                <i class="fas fa-home mr-2"></i> Inicio
-            </a>
-            <a href="stock.html" class="block py-2 px-4 text-white bg-brand-fuchsia transition duration-200">
-                <i class="fas fa-boxes mr-2"></i> Stock
-            </a>
-            <a href="clientes.html" class="block py-2 px-4 text-gray-800 hover:bg-brand-violet hover:text-white transition duration-200">
-                <i class="fas fa-users mr-2"></i> Clientes
-            </a>
-            <a href="ventas.html" class="block py-2 px-4 text-gray-800 hover:bg-brand-fuchsia hover:text-white transition duration-200">
-                <i class="fas fa-shopping-cart mr-2"></i> Ventas
-            </a>
-        </div>
-    </nav>
-
-    <header class="bg-brand-fuchsia text-white shadow-md">
-        <div class="container mx-auto px-6 py-3 flex items-center">
-            <div class="flex items-center">
-                <img src="assets/logo.png" alt="Logo Bella Indumentaria" class="h-20 mr-3" onerror="this.style.display='none'; this.onerror=null;">
-                <h1 class="text-2xl font-bold">Bella Indumentaria Femenina</h1>
-            </div>
-        </div>
-    </header>
-
-    <main class="container mx-auto px-6 py-8">
-        <h2 class="text-3xl font-bold text-brand-fuchsia mb-6">Gestión de Stock</h2>
-
-        <div id="messageArea" class="mb-4" role="alert"></div>
-
-        <div class="bg-white p-6 rounded-lg shadow-md mb-8">
-            <h3 class="text-xl font-semibold text-gray-800 mb-4">Agregar Nueva Prenda</h3>
-            <form id="addItemForm" class="mb-8">
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div>
-                        <label for="itemName" class="block text-sm font-medium text-gray-700 mb-1">Nombre de la Prenda</label>
-                        <input type="text" id="itemName" name="itemName" required
-                               class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-brand-violet focus:border-brand-violet">
-                    </div>
-                    <div>
-                        <label for="itemCostPrice" class="block text-sm font-medium text-gray-700 mb-1">Precio de Costo</label>
-                        <input type="number" id="itemCostPrice" name="itemCostPrice" required min="0" step="0.01"
-                               class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-brand-violet focus:border-brand-violet">
-                    </div>
-                    <div>
-                        <label for="itemPrice" class="block text-sm font-medium text-gray-700 mb-1">Precio de Venta</label>
-                        <input type="number" id="itemPrice" name="itemPrice" required min="0" step="0.01"
-                               class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-brand-violet focus:border-brand-violet">
-                    </div>
-                </div>
-                <div class="mt-4">
-                    <button type="submit" class="bg-brand-fuchsia hover:bg-brand-fuchsia-dark text-white font-bold py-2 px-4 rounded-md transition duration-300">
-                        <i class="fas fa-plus mr-2"></i>Agregar Prenda
-                    </button>
-                </div>
-            </form>
-        </div>
-
-        <div class="bg-white p-6 rounded-lg shadow-md overflow-x-auto">
-            <h3 class="text-xl font-semibold text-gray-800 mb-4">Stock Actual</h3>
-            <div class="overflow-x-auto">
-                <table id="stockTable" class="min-w-full divide-y divide-gray-200 border border-gray-200" role="grid">
-                    <thead class="bg-gray-50">
-                        <tr>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Prenda</th>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Precio Costo</th>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Precio Venta</th>
-                            <th scope="col" class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody id="stockTableBody" class="bg-white divide-y divide-gray-200">
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </main>
-
-    <footer class="bg-gray-800 text-white text-center p-4 mt-auto">
-        <p>&copy; 2025 Bella Indumentaria Femenina. Todos los derechos reservados.</p>
-    </footer>
 
     <!-- Modal para editar stock -->
     <div id="editStockModal" class="modal">
         <div class="modal-content max-w-2xl">
             <span class="modal-close-btn">&times;</span>
-            <h3 class="text-xl font-semibold text-gray-800 mb-4">Editar Stock</h3>
+            <h3 class="text-xl font-semibold text-slate-800 mb-4">Editar Stock</h3>
             <form id="editStockForm" class="grid grid-cols-1 gap-4">
-                <div class="mb-2">
-                    <h4 id="editItemName" class="text-lg font-medium text-brand-fuchsia"></h4>
+                <div class="mb-1">
+                    <h4 id="editItemName" class="text-lg font-semibold text-brand-primary"></h4>
                 </div>
-                <div class="grid grid-cols-2 gap-4 mb-4">
+                <div class="grid grid-cols-2 gap-4 mb-2">
                     <div>
-                        <label for="editItemCostPrice" class="block text-sm font-medium text-gray-700 mb-1">Precio de Costo</label>
+                        <label for="editItemCostPrice" class="block text-sm font-medium text-slate-700 mb-1">Precio de Costo</label>
                         <input type="number" id="editItemCostPrice" name="editItemCostPrice" required min="0" step="0.01"
-                               class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-brand-violet focus:border-brand-violet">
+                               class="w-full px-3.5 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-primary/30 focus:border-brand-primary">
                     </div>
                     <div>
-                        <label for="editItemPrice" class="block text-sm font-medium text-gray-700 mb-1">Precio de Venta</label>
+                        <label for="editItemPrice" class="block text-sm font-medium text-slate-700 mb-1">Precio de Venta</label>
                         <input type="number" id="editItemPrice" name="editItemPrice" required min="0" step="0.01"
-                               class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-brand-violet focus:border-brand-violet">
+                               class="w-full px-3.5 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-primary/30 focus:border-brand-primary">
                     </div>
                 </div>
-                <div class="border-t border-gray-200 pt-4 mb-2">
-                    <h4 class="text-md font-medium text-gray-700 mb-3">Cantidades por Talle</h4>
-                    <div class="grid grid-cols-5 gap-4">
+                <div class="border-t border-slate-100 pt-4 mb-2">
+                    <h4 class="text-sm font-semibold text-slate-700 mb-3">Cantidades por Talle</h4>
+                    <div class="grid grid-cols-5 gap-3">
                         <div>
-                            <label for="editItemSizeS" class="block text-sm font-medium text-gray-700 mb-1 text-center">S</label>
+                            <label for="editItemSizeS" class="block text-xs font-semibold text-slate-600 mb-1 text-center">S</label>
                             <input type="number" id="editItemSizeS" name="editItemSizeS" min="0"
-                                   class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-brand-violet focus:border-brand-violet text-center">
+                                   class="w-full px-2 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-primary/30 text-center">
                         </div>
                         <div>
-                            <label for="editItemSizeM" class="block text-sm font-medium text-gray-700 mb-1 text-center">M</label>
+                            <label for="editItemSizeM" class="block text-xs font-semibold text-slate-600 mb-1 text-center">M</label>
                             <input type="number" id="editItemSizeM" name="editItemSizeM" min="0"
-                                   class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-brand-violet focus:border-brand-violet text-center">
+                                   class="w-full px-2 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-primary/30 text-center">
                         </div>
                         <div>
-                            <label for="editItemSizeL" class="block text-sm font-medium text-gray-700 mb-1 text-center">L</label>
+                            <label for="editItemSizeL" class="block text-xs font-semibold text-slate-600 mb-1 text-center">L</label>
                             <input type="number" id="editItemSizeL" name="editItemSizeL" min="0"
-                                   class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-brand-violet focus:border-brand-violet text-center">
+                                   class="w-full px-2 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-primary/30 text-center">
                         </div>
                         <div>
-                            <label for="editItemSizeXL" class="block text-sm font-medium text-gray-700 mb-1 text-center">XL</label>
+                            <label for="editItemSizeXL" class="block text-xs font-semibold text-slate-600 mb-1 text-center">XL</label>
                             <input type="number" id="editItemSizeXL" name="editItemSizeXL" min="0"
-                                   class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-brand-violet focus:border-brand-violet text-center">
+                                   class="w-full px-2 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-primary/30 text-center">
                         </div>
                         <div>
-                            <label for="editItemSizeO" class="block text-sm font-medium text-gray-700 mb-1 text-center">O</label>
+                            <label for="editItemSizeO" class="block text-xs font-semibold text-slate-600 mb-1 text-center">O</label>
                             <input type="number" id="editItemSizeO" name="editItemSizeO" min="0"
-                                   class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-brand-violet focus:border-brand-violet text-center">
+                                   class="w-full px-2 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-primary/30 text-center">
                         </div>
                     </div>
                 </div>
-                <div class="flex justify-end mt-4">
-                    <button type="button" id="cancelEditBtn" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-bold py-2 px-4 rounded-md mr-2 transition duration-300">
+                <div class="flex justify-end gap-2 mt-2">
+                    <button type="button" id="cancelEditBtn" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2 px-4 rounded-xl transition">
                         Cancelar
                     </button>
-                    <button type="submit" class="bg-brand-fuchsia hover:bg-brand-fuchsia-dark text-white font-bold py-2 px-4 rounded-md transition duration-300">
+                    <button type="submit" class="bg-brand-primary hover:bg-brand-primary-dark text-white font-semibold py-2 px-5 rounded-xl transition">
                         Guardar Cambios
                     </button>
                 </div>
@@ -176,23 +174,29 @@
         </div>
     </div>
 
-    <!-- Firebase SDK -->
-    <script type="module" src="firebase-config.js"></script>
-    
-    <!-- Firebase Database -->
-    <script type="module" src="https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js"></script>
-    
-    <!-- Firebase Auth -->
-    <script type="module" src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"></script>
-    
-    <!-- Firebase Sync -->
-    <script type="module" src="firebase-sync.js"></script>
-    
-    <!-- Firebase Auth UI -->
-    <script type="module" src="firebase-auth.js"></script>
-    <script type="module" src="auth-ui.js"></script>
-    
-    <!-- App Script -->
-    <script defer src="app.js"></script>
+    <!-- Modal para agregar nueva categoría -->
+    <div id="addCategoryModal" class="modal">
+        <div class="modal-content max-w-sm">
+            <span id="closeAddCategoryModal" class="modal-close-btn">&times;</span>
+            <h3 class="text-lg font-semibold text-slate-800 mb-3">Nueva Categoría</h3>
+            <form id="addCategoryForm" class="space-y-4">
+                <div>
+                    <label for="newCategoryInput" class="block text-sm font-medium text-slate-700 mb-1.5">Nombre de la categoría</label>
+                    <input type="text" id="newCategoryInput" required placeholder="Ej: Lencería, Carteras, Sweaters..."
+                           class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-primary/30 focus:border-brand-primary">
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" id="cancelCategoryBtn" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2 px-4 rounded-xl transition text-sm">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="bg-brand-primary hover:bg-brand-primary-dark text-white font-semibold py-2 px-5 rounded-xl transition text-sm">
+                        Agregar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
 </body>
 </html>

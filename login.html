@@ -3,188 +3,94 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Inicio de sesión para Bella Indumentaria Femenina">
-    <title>Bella Indumentaria Femenina - Inicio de Sesión</title>
-    <link rel="icon" type="image/x-icon" href="assets/logo.ico.ico">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-    <link rel="stylesheet" href="style.css">
-    <style>
-        .login-container {
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            background-color: #f9f9f9;
-            background-image: linear-gradient(135deg, #f5f7fa 0%, #f8e1eb 100%);
-        }
-        
-        .login-card {
-            background-color: white;
-            border-radius: 16px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
-            width: 90%;
-            max-width: 500px;
-            padding: 40px;
-            text-align: center;
-            transition: transform 0.3s ease;
-        }
-        
-        .login-card:hover {
-            transform: translateY(-5px);
-        }
-        
-        .logo-container {
-            margin-bottom: 30px;
-        }
-        
-        .logo {
-            max-width: 200px;
-            margin: 0 auto;
-        }
-        
-        .login-title {
-            font-size: 28px;
-            font-weight: 700;
-            color: #333;
-            margin-bottom: 10px;
-        }
-        
-        .login-subtitle {
-            font-size: 16px;
-            color: #666;
-            margin-bottom: 30px;
-        }
-        
-        .google-button {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background-color: white;
-            color: #444;
-            border: 1px solid #ddd;
-            border-radius: 4px;
-            padding: 12px 16px;
-            font-size: 16px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            width: 100%;
-            margin-bottom: 20px;
-        }
-        
-        .google-button:hover {
-            background-color: #f5f5f5;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-        }
-        
-        .google-icon {
-            margin-right: 10px;
-            width: 20px;
-            height: 20px;
-        }
-        
-        .footer-text {
-            font-size: 14px;
-            color: #888;
-            margin-top: 30px;
-        }
-    </style>
+    <meta name="description" content="Inicio de sesión - Sistema de Gestión">
+    <title>Iniciar Sesión</title>
+    <link rel="icon" type="image/png" href="/assets/logo.png?v=2">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/assets/logo.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#1E2B3E">
+    <style>html{background:#f8fafc}body{opacity:0}body.app-ready{opacity:1;transition:opacity .15s ease}</style>
 </head>
-<body>
-    <div class="login-container">
-        <div class="login-card">
-            <div class="logo-container">
-                <img src="assets/logo.png" alt="Logo Bella Indumentaria" class="logo" onerror="this.src='https://via.placeholder.com/200x200?text=Bella+Indumentaria'; this.onerror=null;">
+<body class="min-h-screen bg-gradient-to-br from-slate-50 via-pink-50/40 to-purple-50/60 flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white/95 backdrop-blur-md rounded-3xl shadow-xl border border-slate-100 p-8 sm:p-10 text-center">
+        <div class="mb-6 flex justify-center">
+            <div class="w-28 h-28 rounded-full shadow-lg flex items-center justify-center overflow-hidden">
+                <img data-brand-logo src="assets/logo.png" alt="Logo de la aplicación"
+                     width="112" height="112"
+                     style="width:112px;height:112px"
+                     class="w-full h-full object-contain"
+                     onerror="this.style.display='none'">
             </div>
-            
-            <h1 class="login-title">Bella Indumentaria Femenina</h1>
-            <p class="login-subtitle">Inicia sesión para acceder al sistema de gestión</p>
-            
-            <button id="googleSignInButton" class="google-button">
-                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" class="google-icon">
-                Continuar con Google
-            </button>
-            
-            <div id="messageArea" class="hidden mt-4 p-3 rounded-md text-center"></div>
-            
-            <p class="footer-text">&copy; 2025 Bella Indumentaria Femenina</p>
         </div>
+
+        <h1 data-brand-name class="text-2xl sm:text-3xl font-bold text-slate-800 tracking-tight">Talles</h1>
+        <p class="text-slate-500 text-sm sm:text-base mt-2 mb-8">
+            Ingresá con tu cuenta de Google para sincronizar tu tienda en todos tus dispositivos.
+        </p>
+
+        <button id="googleSignInButton"
+                class="w-full flex items-center justify-center gap-3 bg-white hover:bg-slate-50 text-slate-700 font-semibold py-3.5 px-5 rounded-2xl border border-slate-200 shadow-sm hover:shadow transition-all duration-200 cursor-pointer">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+                <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+                <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+                <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+            </svg>
+            <span>Continuar con Google</span>
+        </button>
+
+        <div id="messageArea" class="hidden mt-5 p-3.5 rounded-xl text-sm font-medium"></div>
+
+        <p class="text-xs text-slate-400 mt-8">
+            Tu stock, clientes, ventas y estética personalizada siempre sincronizados.
+        </p>
     </div>
 
-    <!-- Firebase SDK -->
-    <script type="module" src="firebase-config.js"></script>
-    
-    <!-- Firebase Auth -->
-    <script type="module" src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"></script>
-    
-    <!-- Login Script -->
     <script type="module">
-        import { app } from './firebase-config.js';
-        import { getAuth, signInWithPopup, GoogleAuthProvider } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import '@fortawesome/fontawesome-free/css/all.min.css';
+        import './src/styles/main.css';
+        import { authReady, signInWithGoogle } from './src/firebase/auth.js';
+        import { applyBrandSettings, getStoredBrandSettings } from './src/theme.js';
 
-        // Inicializar Firebase Auth
-        const auth = getAuth(app);
-        const provider = new GoogleAuthProvider();
-        
-        // Elementos del DOM
+        applyBrandSettings(getStoredBrandSettings());
+        document.body.classList.add('app-ready');
+
         const googleSignInButton = document.getElementById('googleSignInButton');
         const messageArea = document.getElementById('messageArea');
-        
-        // Función para mostrar mensajes
+
         function showMessage(text, type = 'success') {
             messageArea.textContent = text;
-            messageArea.className = `mt-4 p-3 rounded-md text-center ${type === 'success' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`;
+            messageArea.className = `mt-5 p-3.5 rounded-xl text-sm font-medium ${
+                type === 'success' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200'
+            }`;
         }
-        
-        // Función para iniciar sesión con Google
-        async function signInWithGoogle() {
+
+        authReady.then((user) => {
+            if (user) {
+                window.location.href = 'index.html';
+            }
+        });
+
+        googleSignInButton.addEventListener('click', async () => {
             try {
-                // Deshabilitar botón mientras se procesa
                 googleSignInButton.disabled = true;
-                googleSignInButton.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Iniciando sesión...';
-                
-                // Iniciar sesión con Google
-                const result = await signInWithPopup(auth, provider);
-                
-                // Guardar información del usuario en localStorage
-                localStorage.setItem('bella_user', JSON.stringify({
-                    uid: result.user.uid,
-                    displayName: result.user.displayName,
-                    email: result.user.email,
-                    photoURL: result.user.photoURL
-                }));
-                
-                // Mostrar mensaje de éxito
-                showMessage('Inicio de sesión exitoso. Redirigiendo...');
-                
-                // Redirigir a la página principal después de un breve retraso
-                setTimeout(() => {
-                    window.location.href = 'index.html';
-                }, 1000);
-                
+                googleSignInButton.innerHTML = '<i class="fas fa-spinner fa-spin"></i><span>Iniciando sesión...</span>';
+                const user = await signInWithGoogle();
+                if (user) {
+                    showMessage('¡Bienvenido/a! Ingresando al panel...');
+                    setTimeout(() => {
+                        window.location.href = 'index.html';
+                    }, 500);
+                }
             } catch (error) {
                 console.error('Error al iniciar sesión con Google:', error);
-                
-                // Mostrar mensaje de error
-                showMessage(`Error al iniciar sesión: ${error.message}`, 'error');
-                
-                // Restaurar botón
+                showMessage(`No se pudo iniciar sesión: ${error.message}`, 'error');
                 googleSignInButton.disabled = false;
-                googleSignInButton.innerHTML = '<img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" class="google-icon">Continuar con Google';
+                googleSignInButton.innerHTML = '<span>Continuar con Google</span>';
             }
-        }
-        
-        // Verificar si el usuario ya está autenticado
-        const user = JSON.parse(localStorage.getItem('bella_user'));
-        if (user) {
-            // Si ya está autenticado, redirigir a la página principal
-            window.location.href = 'index.html';
-        }
-        
-        // Agregar evento al botón de inicio de sesión
-        googleSignInButton.addEventListener('click', signInWithGoogle);
+        });
     </script>
 </body>
 </html>

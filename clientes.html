@@ -3,385 +3,363 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Gestión de clientes para Bella Indumentaria Femenina">
-    <title>Bella Indumentaria Femenina - Clientes</title>
-    <link rel="icon" type="image/x-icon" href="assets/logo.ico.ico">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
-    <script>
-        // Hacer jsPDF disponible globalmente
-        window.jsPDF = window.jspdf.jsPDF;
-    </script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-    <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="auth-styles.css">
-    <script src="check-auth.js"></script>
+    <meta name="description" content="Gestión de clientes">
+    <title>Clientes</title>
+    <link rel="icon" type="image/png" href="/assets/logo.png?v=2">
+    <style>html{background:#f8fafc}body{opacity:0}body.app-ready{opacity:1;transition:opacity .15s ease}</style>
 </head>
-<body id="page-clientes" class="bg-gray-100 min-h-screen-flex">
+<body id="page-clientes" data-page-title="Clientes" class="bg-slate-50 min-h-screen">
+    <div id="app-shell" class="min-h-screen flex flex-col lg:pl-72">
+        <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-brand-primary to-brand-secondary text-white flex items-center justify-center text-xl shadow-md">
+                    <i class="fas fa-users"></i>
+                </div>
+                <div>
+                    <h2 class="text-2xl sm:text-3xl font-bold text-slate-800">Gestión de Clientes</h2>
+                    <p class="text-slate-500 text-sm mt-0.5">Administrá tus clientas, registrá compras, pagos, pruebas y descargá comprobantes PDF.</p>
+                </div>
+            </div>
 
-    <!-- Menú hamburguesa fijo durante scroll -->
-    <div class="mobile-menu-button fixed top-4 right-4 z-50 bg-brand-fuchsia text-white p-3 rounded-full shadow-lg cursor-pointer">
-        <i class="fas fa-bars"></i>
+            <div id="messageArea" role="alert"></div>
+
+            <div class="relative z-20 bg-white p-6 rounded-2xl border border-slate-200/80 border-t-4 border-t-brand-primary shadow-md">
+                <div class="flex items-center gap-2.5 mb-5">
+                    <span class="w-8 h-8 rounded-xl bg-brand-primary-soft text-brand-primary flex items-center justify-center text-sm">
+                        <i class="fas fa-user-plus"></i>
+                    </span>
+                    <h3 class="text-lg font-bold text-slate-800">Agregar Nueva Clienta</h3>
+                </div>
+                <form id="addClientForm" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="relative">
+                        <label for="clientName" class="block text-sm font-medium text-slate-700 mb-1.5">Nombre de la Clienta</label>
+                        <div class="relative">
+                            <input type="text" id="clientName" name="clientName" required autocomplete="off"
+                                   placeholder="Escribí o elegí de tus contactos de Google..."
+                                   class="w-full pl-3.5 pr-10 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-secondary/30 focus:border-brand-secondary"
+                                   aria-required="true">
+                            <button type="button" id="toggleContactsDropdownBtn" title="Ver contactos de Google"
+                                    class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-brand-primary p-1 transition">
+                                <i class="fas fa-address-book"></i>
+                            </button>
+                        </div>
+                        <div id="clientContactsDropdown"
+                             class="hidden absolute z-40 left-0 right-0 mt-1.5 bg-white border-2 border-slate-200 rounded-xl shadow-2xl max-h-96 overflow-y-auto divide-y divide-slate-100"></div>
+                    </div>
+                    <div>
+                        <label for="clientPhone" class="block text-sm font-medium text-slate-700 mb-1.5">WhatsApp / Teléfono (opcional)</label>
+                        <input type="tel" id="clientPhone" name="clientPhone"
+                               placeholder="Ej: 11 5555-1234"
+                               class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-secondary/30 focus:border-brand-secondary">
+                    </div>
+                    <div class="flex items-end">
+                        <button type="submit"
+                                class="w-full md:w-auto bg-brand-primary hover:bg-brand-primary-dark text-white font-semibold py-2.5 px-5 rounded-xl shadow-sm transition">
+                            <i class="fas fa-user-plus mr-2" aria-hidden="true"></i>Agregar Clienta
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="relative z-10 bg-white rounded-2xl border border-slate-200/80 border-t-4 border-t-brand-secondary shadow-md overflow-hidden">
+                <div class="px-6 py-4 border-b border-slate-100 bg-gradient-to-r from-brand-secondary-soft/40 to-transparent flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                    <h3 class="text-lg font-semibold text-slate-800">Lista de Clientes</h3>
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <div class="relative flex-1 sm:flex-initial">
+                            <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                            <input type="text" id="clientSearchInput" placeholder="Buscar clienta..."
+                                   class="w-full sm:w-52 pl-8 pr-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-primary/30">
+                        </div>
+                        <select id="clientFilterSelect" class="px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-brand-primary/30">
+                            <option value="all">Todas las clientas</option>
+                            <option value="debt">Con deuda pendiente</option>
+                            <option value="clear">Al día (sin deuda)</option>
+                            <option value="trials">Con pruebas pendientes</option>
+                        </select>
+                        <button type="button" id="exportClientsCsvBtn" class="px-3.5 py-2 text-sm font-medium rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 transition flex items-center gap-1.5">
+                            <i class="fas fa-file-excel text-emerald-600"></i>
+                            <span>Exportar CSV</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table id="clientsTable" class="min-w-full divide-y divide-slate-100" role="grid">
+                        <thead class="bg-slate-50/70">
+                            <tr>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Nombre</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Deuda</th>
+                                <th scope="col" class="px-4 py-3 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="clientsTableBody" class="bg-white divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
     </div>
 
-    <!-- Overlay del menú -->
-    <div class="menu-overlay fixed inset-0 bg-black bg-opacity-50 z-40 hidden transition-opacity duration-300"></div>
-
-    <!-- Menú lateral -->
-    <nav class="side-menu fixed top-0 right-0 h-full w-64 bg-white z-50 transform translate-x-full transition-transform duration-300 shadow-xl overflow-y-auto">
-        <div class="p-4 border-b border-gray-200">
-            <div class="flex justify-between items-center">
-                <h2 class="text-xl font-bold text-brand-fuchsia">Menú</h2>
-                <button class="close-menu text-gray-500 hover:text-gray-700">
-                    <i class="fas fa-times"></i>
-                </button>
-            </div>
-        </div>
-        <div class="py-4">
-            <a href="index.html" class="block py-2 px-4 text-gray-800 hover:bg-brand-fuchsia hover:text-white transition duration-200">
-                <i class="fas fa-home mr-2"></i> Inicio
-            </a>
-            <a href="stock.html" class="block py-2 px-4 text-gray-800 hover:bg-brand-fuchsia hover:text-white transition duration-200">
-                <i class="fas fa-boxes mr-2"></i> Stock
-            </a>
-            <a href="clientes.html" class="block py-2 px-4 text-white bg-brand-violet transition duration-200">
-                <i class="fas fa-users mr-2"></i> Clientes
-            </a>
-            <a href="ventas.html" class="block py-2 px-4 text-gray-800 hover:bg-brand-fuchsia hover:text-white transition duration-200">
-                <i class="fas fa-shopping-cart mr-2"></i> Ventas
-            </a>
-        </div>
-    </nav>
-
-    <header class="bg-brand-fuchsia text-white shadow-md">
-        <div class="container mx-auto px-6 py-3 flex items-center">
-            <div class="flex items-center">
-                <img src="assets/logo.png" alt="Logo Bella Indumentaria" class="h-20 mr-3" onerror="this.style.display='none'; this.onerror=null;">
-                <h1 class="text-2xl font-bold">Bella Indumentaria Femenina</h1>
-            </div>
-            </div>
-        </div>
-    </header>
-
-    <main class="container mx-auto px-6 py-8">
-        <h2 class="text-3xl font-bold text-brand-fuchsia mb-6">Gestión de Clientes</h2>
-
-        <div id="messageArea" class="mb-4" role="alert"></div>
-
-        <div class="bg-white p-6 rounded-lg shadow-md mb-8">
-            <h3 class="text-xl font-semibold text-gray-800 mb-4">Agregar Nueva Clienta</h3>
-            <form id="addClientForm" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <!-- Modal de Compra -->
+    <div id="purchaseModal" class="modal">
+        <div class="modal-content max-w-2xl">
+            <span class="modal-close-btn">&times;</span>
+            <h3 class="text-xl font-semibold text-slate-800 mb-4">Nueva Compra</h3>
+            <form id="purchaseForm" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label for="clientName" class="block text-sm font-medium text-gray-700 mb-1">Nombre de la Clienta</label>
-                    <input type="text" id="clientName" name="clientName" required
-                           class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-brand-violet focus:border-brand-violet"
-                           aria-required="true">
+                    <label class="block text-sm font-medium text-slate-600 mb-1">Cliente</label>
+                    <p id="purchaseClientName" class="font-semibold text-slate-800"></p>
                 </div>
-                <div class="flex items-end">
-                    <button type="submit"
-                            class="bg-brand-fuchsia hover:bg-brand-fuchsia-dark text-white font-bold py-2 px-4 rounded-md transition duration-300 h-10">
-                        <i class="fas fa-user-plus mr-2" aria-hidden="true"></i>Agregar Clienta
+                <div>
+                    <label for="purchaseDate" class="block text-sm font-medium text-slate-700 mb-1">Fecha</label>
+                    <input type="date" id="purchaseDate" name="purchaseDate" required
+                           class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-secondary/30">
+                </div>
+                <div>
+                    <label for="purchaseItemSelect" class="block text-sm font-medium text-slate-700 mb-1">Prenda</label>
+                    <select id="purchaseItemSelect" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-secondary/30" required>
+                        <option value="">-- Selecciona una prenda --</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="purchaseSizeSelect" class="block text-sm font-medium text-slate-700 mb-1">Talle</label>
+                    <select id="purchaseSizeSelect" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-secondary/30" required disabled>
+                        <option value="">-- Selecciona un talle --</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="purchaseQuantity" class="block text-sm font-medium text-slate-700 mb-1">Cantidad</label>
+                    <input type="number" id="purchaseQuantity" name="purchaseQuantity" required min="1" value="1"
+                           class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-secondary/30">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-600 mb-1">Precio Unitario</label>
+                    <p id="purchaseItemPrice" class="font-semibold text-slate-800">--</p>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-600 mb-1">Stock Disponible</label>
+                    <p id="purchaseAvailableStock" class="font-semibold text-slate-800">--</p>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-600 mb-1">Total</label>
+                    <p id="purchaseTotal" class="font-bold text-xl text-brand-primary">--</p>
+                </div>
+                <div class="sm:col-span-2 flex justify-end">
+                    <button type="button" id="addToPurchaseCartBtn" class="px-4 py-2 rounded-xl border border-brand-secondary text-brand-secondary hover:bg-brand-secondary-soft text-sm font-semibold transition flex items-center gap-2">
+                        <i class="fas fa-cart-plus"></i>
+                        <span>Agregar otra prenda a esta compra</span>
+                    </button>
+                </div>
+                <div id="purchaseCartContainer" class="hidden sm:col-span-2 bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-2">
+                    <div class="flex items-center justify-between text-xs font-semibold text-slate-600 uppercase">
+                        <span>Prendas en esta compra</span>
+                        <span id="purchaseCartTotalBadge" class="text-brand-primary"></span>
+                    </div>
+                    <ul id="purchaseCartList" class="divide-y divide-slate-200 text-sm"></ul>
+                </div>
+                <div id="partialPaymentContainer" class="hidden sm:col-span-2">
+                    <label for="partialPaymentAmount" class="block text-sm font-medium text-slate-700 mb-1">Monto Abonado</label>
+                    <div class="flex gap-2">
+                        <input type="number" id="partialPaymentAmount" name="partialPaymentAmount" min="0" step="0.01"
+                               class="flex-1 px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-secondary/30">
+                        <button type="button" id="registerPartialPaymentBtn" class="bg-brand-primary hover:bg-brand-primary-dark text-white font-semibold py-2 px-4 rounded-xl transition">
+                            Registrar
+                        </button>
+                    </div>
+                </div>
+                <div id="purchaseMessageArea" class="sm:col-span-2" role="alert"></div>
+                <div class="flex flex-wrap gap-2 sm:col-span-2">
+                    <button type="button" id="fullPaymentBtn" class="flex-1 bg-brand-primary hover:bg-brand-primary-dark text-white font-semibold py-2.5 px-4 rounded-xl transition">
+                        Pago Total
+                    </button>
+                    <button type="button" id="partialPaymentBtn" class="flex-1 bg-brand-secondary hover:bg-brand-secondary-dark text-white font-semibold py-2.5 px-4 rounded-xl transition">
+                        Pago Parcial
+                    </button>
+                    <button type="button" id="noPaymentBtn" class="flex-1 bg-slate-700 hover:bg-slate-800 text-white font-semibold py-2.5 px-4 rounded-xl transition">
+                        No Pago
                     </button>
                 </div>
             </form>
         </div>
+    </div>
 
-        <div class="bg-white p-6 rounded-lg shadow-md overflow-x-auto">
-            <h3 class="text-xl font-semibold text-gray-800 mb-4">Lista de Clientes</h3>
-            <div class="overflow-x-auto">
-                <table id="clientsTable" class="min-w-full divide-y divide-gray-200 border border-gray-200" role="grid">
-                    <thead class="bg-gray-50">
-                        <tr>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nombre</th>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Deuda</th>
-                            <th scope="col" class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody id="clientsTableBody" class="bg-white divide-y divide-gray-200">
-                    </tbody>
-                </table>
-            </div>
+    <!-- Modal de Pago -->
+    <div id="paymentModal" class="modal">
+        <div class="modal-content">
+            <span class="modal-close-btn">&times;</span>
+            <h3 class="text-xl font-semibold text-slate-800 mb-4">Registrar Pago</h3>
+            <form id="paymentForm" class="space-y-4">
+                <input type="hidden" id="paymentClientId">
+                <div>
+                    <label class="block text-sm font-medium text-slate-600 mb-1">Cliente</label>
+                    <p id="paymentClientName" class="font-semibold text-slate-800"></p>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-600 mb-1">Deuda Actual</label>
+                    <p id="paymentCurrentDebt" class="font-bold text-rose-600">$0</p>
+                </div>
+                <div>
+                    <label for="paymentDate" class="block text-sm font-medium text-slate-700 mb-1">Fecha del Pago</label>
+                    <input type="date" id="paymentDate" name="paymentDate" required
+                           class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-secondary/30">
+                </div>
+                <div>
+                    <label for="paymentAmount" class="block text-sm font-medium text-slate-700 mb-1">Monto del Pago</label>
+                    <input type="number" id="paymentAmount" name="paymentAmount" required min="0" step="0.01"
+                           class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-secondary/30">
+                </div>
+                <div id="paymentMessageArea" role="alert"></div>
+                <button type="submit" class="w-full bg-brand-primary hover:bg-brand-primary-dark text-white font-semibold py-2.5 px-4 rounded-xl transition">
+                    Registrar Pago
+                </button>
+            </form>
         </div>
+    </div>
 
-        <!-- Modal de Compra -->
-        <div id="purchaseModal" class="modal">
-            <div class="modal-content max-w-2xl">
-                <span class="modal-close-btn">&times;</span>
-                <h3 class="text-xl font-semibold text-gray-800 mb-4">Nueva Compra</h3>
-                <form id="purchaseForm" class="grid grid-cols-2 gap-4">
-                    <div class="mb-4">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Cliente</label>
-                        <p id="purchaseClientName" class="font-semibold"></p>
-                    </div>
-                    <div class="mb-4">
-                        <label for="purchaseDate" class="block text-sm font-medium text-gray-700 mb-1">Fecha</label>
-                        <input type="date" id="purchaseDate" name="purchaseDate" required
-                               class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-brand-violet focus:border-brand-violet"
-                               value="">
-                    </div>
-                    <div class="mb-4">
-                        <label for="purchaseItemSelect" class="block text-sm font-medium text-gray-700 mb-1">Prenda</label>
-                        <select id="purchaseItemSelect" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-brand-violet focus:border-brand-violet" required>
-                            <option value="">-- Selecciona una prenda --</option>
-                        </select>
-                    </div>
-                    <div class="mb-4">
-                        <label for="purchaseSizeSelect" class="block text-sm font-medium text-gray-700 mb-1">Talle</label>
-                        <select id="purchaseSizeSelect" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-brand-violet focus:border-brand-violet" required disabled>
-                            <option value="">-- Selecciona un talle --</option>
-                        </select>
-                    </div>
-                    <div class="mb-4">
-                        <label for="purchaseQuantity" class="block text-sm font-medium text-gray-700 mb-1">Cantidad</label>
-                        <input type="number" id="purchaseQuantity" name="purchaseQuantity" required min="1" value="1"
-                               class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-brand-violet focus:border-brand-violet">
-                    </div>
-                    <div class="mb-4">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Precio Unitario</label>
-                        <p id="purchaseItemPrice" class="font-semibold">--</p>
-                    </div>
-                    <div class="mb-4">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Stock Disponible</label>
-                        <p id="purchaseAvailableStock" class="font-semibold">--</p>
-                    </div>
-                    <div class="mb-4">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Total</label>
-                        <p id="purchaseTotal" class="font-semibold text-xl">--</p>
-                    </div>
-                    <div id="partialPaymentContainer" class="mb-4 hidden col-span-2">
-                        <label for="partialPaymentAmount" class="block text-sm font-medium text-gray-700 mb-1">Monto Abonado</label>
-                        <div class="flex gap-2">
-                            <input type="number" id="partialPaymentAmount" name="partialPaymentAmount" min="0" step="0.01"
-                                   class="flex-1 px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-brand-violet focus:border-brand-violet">
-                            <button type="button" id="registerPartialPaymentBtn" class="bg-brand-fuchsia hover:bg-brand-fuchsia-dark text-white font-bold py-2 px-4 rounded-md transition duration-300">
-                                Registrar
-                            </button>
-                        </div>
-                    </div>
-                    <div id="purchaseMessageArea" class="mb-4 col-span-2" role="alert"></div>
-                    <div class="flex justify-between space-x-4 col-span-2">
-                        <button type="button" id="fullPaymentBtn" class="flex-1 bg-brand-fuchsia hover:bg-brand-fuchsia-dark text-white font-bold py-2 px-4 rounded-md transition duration-300">
-                            Pago Total
-                        </button>
-                        <button type="button" id="partialPaymentBtn" class="flex-1 bg-brand-fuchsia hover:bg-brand-fuchsia-dark text-white font-bold py-2 px-4 rounded-md transition duration-300">
-                            Pago Parcial
-                        </button>
-                        <button type="button" id="noPaymentBtn" class="flex-1 bg-brand-fuchsia hover:bg-brand-fuchsia-dark text-white font-bold py-2 px-4 rounded-md transition duration-300">
-                            No Pago
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        <!-- Modal de Pago -->
-        <div id="paymentModal" class="modal">
-            <div class="modal-content">
-                <span class="modal-close-btn">&times;</span>
-                <h3 class="text-xl font-semibold text-gray-800 mb-4">Registrar Pago</h3>
-                <form id="paymentForm">
-                    <input type="hidden" id="paymentClientId">
-                    <div class="mb-4">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Cliente</label>
-                        <p id="paymentClientName" class="font-semibold"></p>
-                    </div>
-                    <div class="mb-4">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Deuda Actual</label>
-                        <p id="paymentCurrentDebt" class="font-semibold">$0</p>
-                    </div>
-                    <div class="mb-4">
-                        <label for="paymentDate" class="block text-sm font-medium text-gray-700 mb-1">Fecha del Pago</label>
-                        <input type="date" id="paymentDate" name="paymentDate" required
-                               class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-brand-violet focus:border-brand-violet"
-                               value="">
-                    </div>
-                    <div class="mb-4">
-                        <label for="paymentAmount" class="block text-sm font-medium text-gray-700 mb-1">Monto del Pago</label>
-                        <input type="number" id="paymentAmount" name="paymentAmount" required min="0" step="0.01"
-                               class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-brand-violet focus:border-brand-violet">
-                    </div>
-                    <div id="paymentMessageArea" class="mb-4" role="alert"></div>
-                    <button type="submit" class="bg-brand-fuchsia hover:bg-brand-fuchsia-dark text-white font-bold py-2 px-4 rounded-md transition duration-300">
-                        Registrar Pago
+    <!-- Modal de Movimientos -->
+    <div id="movementsModal" class="modal">
+        <div class="modal-content max-w-4xl">
+            <span class="modal-close-btn">&times;</span>
+            <div class="flex flex-wrap justify-between items-center gap-3 mb-5 pr-6">
+                <h3 class="text-xl font-semibold text-slate-800">Historial de Movimientos</h3>
+                <div class="flex flex-wrap gap-2">
+                    <button id="sendWhatsAppBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 px-4 rounded-xl transition text-sm flex items-center gap-2">
+                        <i class="fab fa-whatsapp"></i>
+                        <span>Enviar por WhatsApp</span>
                     </button>
-                </form>
-            </div>
-        </div>
-
-        <!-- Modal de Movimientos -->
-        <div id="movementsModal" class="modal">
-            <div class="modal-content max-w-4xl">
-                <div class="flex justify-between items-center mb-6">
-                    <h3 class="text-xl font-semibold text-gray-800">Historial de Movimientos</h3>
-                    <button id="generatePdfBtn" class="bg-brand-fuchsia hover:bg-brand-fuchsia-dark text-white font-bold py-2 px-4 rounded-md transition duration-300">
+                    <button id="generatePdfBtn" class="bg-brand-primary hover:bg-brand-primary-dark text-white font-semibold py-2 px-4 rounded-xl transition text-sm">
                         <i class="fas fa-file-pdf mr-2" aria-hidden="true"></i>Generar PDF
                     </button>
                 </div>
-                <div class="bg-white rounded-lg shadow overflow-hidden">
-                    <div class="p-4 border-b border-gray-200">
-                        <div class="grid grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Cliente</label>
-                                <p id="movementsClientName" class="font-semibold text-gray-900"></p>
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Deuda Actual</label>
-                                <p id="movementsCurrentDebt" class="font-semibold text-red-600"></p>
-                            </div>
-                        </div>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                <div class="p-4 border-b border-slate-100 bg-slate-50/70 grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-500 mb-0.5">Cliente</label>
+                        <p id="movementsClientName" class="font-semibold text-slate-900"></p>
                     </div>
-                    <div class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-gray-200">
-                            <thead class="bg-gray-50">
-                                <tr>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Fecha</th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tipo</th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Prenda</th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Talle</th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Cantidad</th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Precio</th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Pago</th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Monto</th>
-                                </tr>
-                            </thead>
-                            <tbody id="movementsList" class="bg-white divide-y divide-gray-200">
-                            </tbody>
-                        </table>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-500 mb-0.5">Deuda Actual</label>
+                        <p id="movementsCurrentDebt" class="font-semibold text-rose-600"></p>
                     </div>
                 </div>
-                <div id="movementsMessageArea" class="mt-4" role="alert"></div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-100">
+                        <thead class="bg-slate-50">
+                            <tr>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Fecha</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Tipo</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Prenda</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Talle</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Cantidad</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Precio</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Pago</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Monto</th>
+                            </tr>
+                        </thead>
+                        <tbody id="movementsList" class="bg-white divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div id="movementsMessageArea" class="mt-4" role="alert"></div>
+        </div>
+    </div>
+
+    <!-- Modal de Opciones de Registro -->
+    <div id="registerOptionsModal" class="modal">
+        <div class="modal-content">
+            <span class="modal-close-btn">&times;</span>
+            <h3 class="text-xl font-semibold text-slate-800 mb-6">Registrar para <span id="registerClientName" class="text-brand-primary"></span></h3>
+            <div class="grid grid-cols-1 gap-3">
+                <button id="registerPurchaseBtn" class="bg-brand-primary hover:bg-brand-primary-dark text-white font-semibold py-3 px-6 rounded-xl transition flex items-center justify-center">
+                    <i class="fas fa-shopping-cart mr-2" aria-hidden="true"></i>Registrar Compra
+                </button>
+                <button id="registerPaymentBtn" class="bg-brand-secondary hover:bg-brand-secondary-dark text-white font-semibold py-3 px-6 rounded-xl transition flex items-center justify-center">
+                    <i class="fas fa-money-bill-wave mr-2" aria-hidden="true"></i>Registrar Pago
+                </button>
+                <button id="registerTryBtn" class="bg-slate-700 hover:bg-slate-800 text-white font-semibold py-3 px-6 rounded-xl transition flex items-center justify-center">
+                    <i class="fas fa-tshirt mr-2" aria-hidden="true"></i>Registrar Prueba
+                </button>
             </div>
         </div>
+    </div>
 
-        <!-- Modal de Opciones de Registro -->
-        <div id="registerOptionsModal" class="modal">
-            <div class="modal-content">
-                <span class="modal-close-btn">&times;</span>
-                <h3 class="text-xl font-semibold text-gray-800 mb-6">Registrar para <span id="registerClientName" class="text-brand-fuchsia"></span></h3>
-                <div class="grid grid-cols-1 gap-4">
-                    <button id="registerPurchaseBtn" class="bg-brand-fuchsia hover:bg-brand-fuchsia-dark text-white font-bold py-3 px-6 rounded-lg transition duration-300 flex items-center justify-center">
-                        <i class="fas fa-shopping-cart mr-2" aria-hidden="true"></i>
-                        Registrar Compra
-                    </button>
-                    <button id="registerPaymentBtn" class="bg-brand-fuchsia hover:bg-brand-fuchsia-dark text-white font-bold py-3 px-6 rounded-lg transition duration-300 flex items-center justify-center">
-                        <i class="fas fa-money-bill-wave mr-2" aria-hidden="true"></i>
-                        Registrar Pago
-                    </button>
-                    <button id="registerTryBtn" class="bg-brand-fuchsia hover:bg-brand-fuchsia-dark text-white font-bold py-3 px-6 rounded-lg transition duration-300 flex items-center justify-center">
-                        <i class="fas fa-tshirt mr-2" aria-hidden="true"></i>
+    <!-- Modal de Prueba -->
+    <div id="trialModal" class="modal">
+        <div class="modal-content max-w-2xl">
+            <span class="modal-close-btn">&times;</span>
+            <h3 class="text-xl font-semibold text-slate-800 mb-4">Registrar Prueba</h3>
+            <form id="trialForm" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-600 mb-1">Cliente</label>
+                    <p id="trialClientName" class="font-semibold text-slate-800"></p>
+                </div>
+                <div>
+                    <label for="trialDate" class="block text-sm font-medium text-slate-700 mb-1">Fecha</label>
+                    <input type="date" id="trialDate" name="trialDate" required
+                           class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-secondary/30">
+                </div>
+                <div>
+                    <label for="trialItemSelect" class="block text-sm font-medium text-slate-700 mb-1">Prenda</label>
+                    <select id="trialItemSelect" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-secondary/30" required>
+                        <option value="">-- Selecciona una prenda --</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="trialSizeSelect" class="block text-sm font-medium text-slate-700 mb-1">Talle</label>
+                    <select id="trialSizeSelect" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-secondary/30" required disabled>
+                        <option value="">-- Selecciona un talle --</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="trialQuantity" class="block text-sm font-medium text-slate-700 mb-1">Cantidad</label>
+                    <input type="number" id="trialQuantity" name="trialQuantity" required min="1" value="1"
+                           class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-secondary/30">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-600 mb-1">Stock Disponible</label>
+                    <p id="trialAvailableStock" class="font-semibold text-slate-800">--</p>
+                </div>
+                <div id="trialMessageArea" class="sm:col-span-2" role="alert"></div>
+                <div class="sm:col-span-2">
+                    <button type="submit" class="w-full bg-brand-primary hover:bg-brand-primary-dark text-white font-semibold py-2.5 px-4 rounded-xl transition">
                         Registrar Prueba
                     </button>
                 </div>
-            </div>
+            </form>
         </div>
+    </div>
 
-        <!-- Modal de Prueba -->
-        <div id="trialModal" class="modal">
-            <div class="modal-content max-w-2xl">
-                <span class="modal-close-btn">&times;</span>
-                <h3 class="text-xl font-semibold text-gray-800 mb-4">Registrar Prueba</h3>
-                <form id="trialForm" class="grid grid-cols-2 gap-4">
-                    <div class="mb-4">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Cliente</label>
-                        <p id="trialClientName" class="font-semibold"></p>
-                    </div>
-                    <div class="mb-4">
-                        <label for="trialDate" class="block text-sm font-medium text-gray-700 mb-1">Fecha</label>
-                        <input type="date" id="trialDate" name="trialDate" required
-                               class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-brand-violet focus:border-brand-violet"
-                               value="">
-                    </div>
-                    <div class="mb-4">
-                        <label for="trialItemSelect" class="block text-sm font-medium text-gray-700 mb-1">Prenda</label>
-                        <select id="trialItemSelect" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-brand-violet focus:border-brand-violet" required>
-                            <option value="">-- Selecciona una prenda --</option>
-                        </select>
-                    </div>
-                    <div class="mb-4">
-                        <label for="trialSizeSelect" class="block text-sm font-medium text-gray-700 mb-1">Talle</label>
-                        <select id="trialSizeSelect" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-brand-violet focus:border-brand-violet" required disabled>
-                            <option value="">-- Selecciona un talle --</option>
-                        </select>
-                    </div>
-                    <div class="mb-4">
-                        <label for="trialQuantity" class="block text-sm font-medium text-gray-700 mb-1">Cantidad</label>
-                        <input type="number" id="trialQuantity" name="trialQuantity" required min="1" value="1"
-                               class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-brand-violet focus:border-brand-violet">
-                    </div>
-                    <div class="mb-4">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Stock Disponible</label>
-                        <p id="trialAvailableStock" class="font-semibold">--</p>
-                    </div>
-                    <div id="trialMessageArea" class="mb-4 col-span-2" role="alert"></div>
-                    <div class="col-span-2">
-                        <button type="submit" class="w-full bg-brand-fuchsia hover:bg-brand-fuchsia-dark text-white font-bold py-2 px-4 rounded-md transition duration-300">
-                            Registrar Prueba
-                        </button>
-                    </div>
-                </form>
+    <!-- Modal de Pruebas -->
+    <div id="trialsModal" class="modal">
+        <div class="modal-content max-w-4xl">
+            <div class="flex justify-between items-center mb-5">
+                <h3 class="text-xl font-semibold text-slate-800">Pruebas Pendientes</h3>
+                <button id="closeTrialsModal" class="modal-close-btn">&times;</button>
             </div>
-        </div>
-
-        <!-- Modal de Pruebas -->
-        <div id="trialsModal" class="modal">
-            <div class="modal-content max-w-4xl">
-                <div class="flex justify-between items-center mb-6">
-                    <h3 class="text-xl font-semibold text-gray-800">Pruebas Pendientes</h3>
-                    <button id="closeTrialsModal" class="modal-close-btn">&times;</button>
+            <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                <div class="p-4 border-b border-slate-100 bg-slate-50/70">
+                    <label class="block text-xs font-medium text-slate-500 mb-0.5">Cliente</label>
+                    <p id="trialsClientName" class="font-semibold text-slate-900"></p>
                 </div>
-                <div class="bg-white rounded-lg shadow overflow-hidden">
-                    <div class="p-4 border-b border-gray-200">
-                        <div class="grid grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Cliente</label>
-                                <p id="trialsClientName" class="font-semibold text-gray-900"></p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-gray-200">
-                            <thead class="bg-gray-50">
-                                <tr>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Fecha</th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Prenda</th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Talle</th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Cantidad</th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Precio</th>
-                                    <th scope="col" class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody id="trialsList" class="bg-white divide-y divide-gray-200">
-                            </tbody>
-                        </table>
-                    </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-100">
+                        <thead class="bg-slate-50">
+                            <tr>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Fecha</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Prenda</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Talle</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Cantidad</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Precio</th>
+                                <th scope="col" class="px-4 py-3 text-center text-xs font-semibold text-slate-500 uppercase">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="trialsList" class="bg-white divide-y divide-slate-100"></tbody>
+                    </table>
                 </div>
-                <div id="trialsMessageArea" class="mt-4" role="alert"></div>
             </div>
+            <div id="trialsMessageArea" class="mt-4" role="alert"></div>
         </div>
-    </main>
+    </div>
 
-    <footer class="bg-gray-800 text-white text-center p-4 mt-auto">
-        <p>&copy; 2025 Bella Indumentaria Femenina. Todos los derechos reservados.</p>
-    </footer>
-
-    <!-- Firebase SDK -->
-    <script type="module" src="firebase-config.js"></script>
-    
-    <!-- Firebase Database -->
-    <script type="module" src="https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js"></script>
-    
-    <!-- Firebase Auth -->
-    <script type="module" src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"></script>
-    
-    <!-- Firebase Sync -->
-    <script type="module" src="firebase-sync.js"></script>
-    
-    <!-- Firebase Auth UI -->
-    <script type="module" src="firebase-auth.js"></script>
-    <script type="module" src="auth-ui.js"></script>
-    
-    <!-- App Script -->
-    <script defer src="app.js"></script>
+    <script type="module" src="/src/main.js"></script>
 </body>
 </html>

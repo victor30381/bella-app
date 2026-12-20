@@ -22,6 +22,6 @@ document.body.classList.add('app-ready');
 document.addEventListener('DOMContentLoaded', () => {
   initProtectedLayout();
   if ('serviceWorker' in navigator && window.location.protocol.startsWith('http') && !window.Capacitor?.isNativePlatform?.()) {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 });

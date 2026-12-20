@@ -1672,7 +1672,7 @@ async function generateClientPdf(client) {
         doc.rect(0, 36, pageWidth, 2.5, 'F');
 
         // Logo (personalizado o general de Talles)
-        const logoData = brand.logoDataUrl || await loadImageAsDataUrl('/assets/logo.png');
+        const logoData = brand.logoDataUrl || await loadImageAsDataUrl('./assets/logo.png');
         if (logoData) {
             try {
                 doc.setFillColor(255, 255, 255);

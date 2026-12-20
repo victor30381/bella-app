@@ -158,7 +158,7 @@ export function applyBrandSettings(settings = getStoredBrandSettings()) {
   });
 
   // Actualizar logos en el DOM y favicon de la pestaña
-  const logoSrc = merged.logoDataUrl || '/assets/logo.png?v=2';
+  const logoSrc = merged.logoDataUrl || './assets/logo.png?v=2';
   document.querySelectorAll('[data-brand-logo]').forEach((img) => {
     if (img.getAttribute('src') !== logoSrc) {
       img.setAttribute('src', logoSrc);

@@ -20,7 +20,7 @@ function buildNavLinksHtml(activePageId) {
     const active = activePageId === item.id;
     return `
       <a href="${item.href}" data-nav-page-id="${item.id}"
-         class="group flex items-center gap-3 px-4 py-3 rounded-2xl font-semibold transition-all duration-200 ${
+         class="group flex items-center gap-3 px-4 py-2.5 rounded-2xl font-semibold transition-all duration-200 ${
            active
              ? 'bg-gradient-to-r from-brand-primary to-brand-secondary text-white shadow-md shadow-brand-primary/20'
              : 'text-slate-600 hover:bg-brand-primary-soft hover:text-brand-primary hover:translate-x-1'
@@ -75,8 +75,8 @@ export function renderAppShell() {
     `https://ui-avatars.com/api/?background=random&name=${encodeURIComponent(user?.displayName || 'Usuario')}`;
 
   const sidebarHtml = `
-    <aside id="desktop-sidebar" class="hidden lg:flex lg:flex-col lg:w-72 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200/80 shadow-sm z-30">
-      <div class="p-6 border-b border-slate-100 flex items-center gap-3">
+    <aside id="desktop-sidebar" class="hidden lg:flex lg:flex-col lg:w-72 lg:fixed lg:inset-y-0 lg:left-0 bg-white border-r border-slate-200/80 shadow-sm z-30">
+      <div class="p-5 border-b border-slate-100 flex items-center gap-3">
         <a href="index.html" class="flex items-center gap-3 min-w-0">
           <img data-brand-logo src="${brand.logoDataUrl || 'assets/logo.png'}" alt="Logo"
                class="w-12 h-12 rounded-full object-contain shrink-0 shadow-xs"
